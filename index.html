@@ -308,7 +308,7 @@ header h1{
 }
 .timer-controls{
   display:flex;
-  gap:8px;
+  justify-content:center;
   width:100%;
 }
 .timer-controls button{
@@ -319,9 +319,9 @@ header h1{
   font-size:15px;
   font-weight:700;
 }
-.btn-start{background:var(--gold);color:#141200;}
-.btn-pause{background:var(--panel-2);border:1px solid var(--line);color:var(--text);}
-.btn-clear{background:var(--panel-2);border:1px solid var(--line);color:var(--danger);}
+.timer-controls .btn-toggle{flex:0 1 280px;width:100%;padding:20px 0;font-size:22px;border-radius:16px;background:var(--gold);color:#141200;}
+.timer-controls .btn-toggle.pausar{background:var(--panel-2);border:2px solid var(--gold);color:var(--text);}
+.btn-zero{border:1px solid var(--line);background:var(--panel-2);color:var(--danger);border-radius:10px;padding:7px 14px;font-size:12px;font-weight:700;}
 
 input[type=file]{display:none;}
 
@@ -516,7 +516,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <div class="d-score" id="dScoreL">0</div>
   </div>
   <div class="d-center">
-    <div class="d-round" id="dRound">Round 1</div>
+    <div class="d-round" id="dRound"></div>
     <div class="d-clock" id="dClock">03:00</div>
   </div>
   <div class="d-side r">
@@ -626,12 +626,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   </div>
 
   <div class="timer">
-    <div class="round-label">
-      <span>Round</span>
-      <button id="roundMinus">−</button>
-      <span id="roundNum">1</span>
-      <button id="roundPlus">+</button>
-    </div>
+    <button class="btn-zero" id="resetTimerBtn">↺ Zerar minutagem</button>
     <div class="clock" id="clock">03:00</div>
     <div class="time-edit">
       <label>Duração (min:seg)</label>
@@ -640,9 +635,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       <input type="number" id="editSec" min="0" max="59" value="0">
     </div>
     <div class="timer-controls">
-      <button class="btn-start" id="startBtn">Iniciar</button>
-      <button class="btn-pause" id="pauseBtn">Pausar</button>
-      <button class="btn-clear" id="resetTimerBtn">Zerar</button>
+      <button class="btn-toggle" id="toggleBtn">▶ Iniciar</button>
     </div>
   </div>
 
@@ -1609,7 +1602,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const parts = [];
       if(d.ctx && d.ctx.chaveNome) parts.push(d.ctx.chaveNome);
       if(d.ctx && d.ctx.fase) parts.push(d.ctx.fase);
-      parts.push('Round ' + (d.round || 1));
       el('dRound').textContent = parts.join(' · ');
 
       const res = d.result, ov = el('dResult');
@@ -1686,7 +1678,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       scoreR: typeof saved.scoreR === 'number' ? saved.scoreR : 0,
       historyL: saved.historyL || [],
       historyR: saved.historyR || [],
-      round: saved.round || 1,
       durationSec: saved.timer && typeof saved.timer.durationSec === 'number' ? saved.timer.durationSec
                  : (typeof saved.durationSec === 'number' ? saved.durationSec : 180),
       result: saved.result || null,               // {lado, metodo, nome, campeao}
@@ -1701,7 +1692,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     const scoreLEl = el('scoreL'), scoreREl = el('scoreR');
     const clockEl = el('clock');
     const editMin = el('editMin'), editSec = el('editSec');
-    const roundNum = el('roundNum');
 
     // ---- Timer (variáveis) ----
     let remaining = state.durationSec;
@@ -1721,7 +1711,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         nameL: state.nameL, nameR: state.nameR,
         scoreL: state.scoreL, scoreR: state.scoreR,
         historyL: state.historyL, historyR: state.historyR,
-        round: state.round, timer: timerSnapshot(),
+        timer: timerSnapshot(),
         result: state.result, ctx: state.ctx, lutaId: state.lutaId,
         savedAt: state.savedAt
       };
@@ -1800,14 +1790,14 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       });
     });
 
-    // ---- Round ----
-    el('roundPlus').addEventListener('click', ()=>{ state.round += 1; roundNum.textContent = state.round; persist(); });
-    el('roundMinus').addEventListener('click', ()=>{ state.round = Math.max(1, state.round - 1); roundNum.textContent = state.round; persist(); });
 
     // ---- Cronômetro ----
     function renderClock(){
       clockEl.textContent = fmt(remaining);
       clockEl.classList.toggle('warn', remaining <= 10 && remaining > 0);
+      const tg = el('toggleBtn');
+      tg.textContent = running ? '⏸ Pausar' : '▶ Iniciar';
+      tg.classList.toggle('pausar', running);
     }
     function tick(){
       remaining = Math.max(0, (endAt - Date.now()) / 1000);
@@ -1846,8 +1836,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       renderClock();
       persist();
     }
-    el('startBtn').addEventListener('click', startTimer);
-    el('pauseBtn').addEventListener('click', pauseTimer);
+    el('toggleBtn').addEventListener('click', ()=>{ if(running) pauseTimer(); else startTimer(); renderClock(); });
     el('resetTimerBtn').addEventListener('click', resetTimer);
 
     function updateDuration(){
@@ -1895,14 +1884,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       state.nameL = ''; state.nameR = '';
       state.scoreL = 0; state.scoreR = 0;
       state.historyL = []; state.historyR = [];
-      state.round = 1;
       state.result = null; state.ctx = null;
       state.lutaId = uuid();
       pickW = null; pickM = null;
       nameL.value = ''; nameR.value = '';
       remaining = state.durationSec;
       renderClock(); renderPhoto(); renderScores();
-      roundNum.textContent = state.round;
       renderCtx();
     }
     el('newFightBtn').addEventListener('click', ()=>{
@@ -1948,13 +1935,14 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         msg.textContent = w ? '' : 'Escolha o vencedor (placar empatado).';
       }
     }
-    el('wL').addEventListener('click', ()=>{ if(!state.result){ pickW = 'L'; renderEnd(); } });
-    el('wR').addEventListener('click', ()=>{ if(!state.result){ pickW = 'R'; renderEnd(); } });
+    el('wL').addEventListener('click', ()=>{ if(!state.result){ pickW = 'L'; pauseTimer(); renderClock(); renderEnd(); } });
+    el('wR').addEventListener('click', ()=>{ if(!state.result){ pickW = 'R'; pauseTimer(); renderClock(); renderEnd(); } });
     el('mP').addEventListener('click', ()=>{ if(!state.result){ pickM = 'pontos'; renderEnd(); } });
     el('mF').addEventListener('click', ()=>{ if(!state.result){ pickM = 'finalizacao'; renderEnd(); } });
 
     el('confirmEnd').addEventListener('click', async ()=>{
       if(state.result) return;
+      pauseTimer(); renderClock();
       const w = pickW || leader();
       if(!w){ el('endMsg').textContent = 'Escolha o vencedor (placar empatado).'; return; }
       const m = pickM || 'pontos';
@@ -2001,7 +1989,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         vencedor: vencedor, lado_vencedor: w === 'L' ? 'esquerda' : 'direita',
         metodo: m === 'finalizacao' ? 'finalizacao' : 'pontos',
         tempo_restante_s: tr, duracao_s: state.durationSec,
-        rounds: state.round,
         created_at: new Date().toISOString()
       });
 
@@ -2492,7 +2479,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
     // ---- Estado inicial ----
     nameL.value = state.nameL; nameR.value = state.nameR;
-    roundNum.textContent = state.round;
     editMin.value = Math.floor(state.durationSec / 60);
     editSec.value = state.durationSec % 60;
     renderClock(); renderScores(); renderCtx();
@@ -2517,13 +2503,11 @@ header .left{display:flex;flex-direction:column;gap:3px;}
             nameL: d.nameL || '', nameR: d.nameR || '',
             scoreL: d.scoreL || 0, scoreR: d.scoreR || 0,
             historyL: d.historyL || [], historyR: d.historyR || [],
-            round: d.round || 1,
             result: d.result || null, ctx: d.ctx || null,
             lutaId: d.lutaId || state.lutaId, savedAt: d.savedAt
           });
           pickW = null; pickM = null;
           nameL.value = state.nameL; nameR.value = state.nameR;
-          roundNum.textContent = state.round;
           renderScores(); renderCtx();
           adoptTimer(d.timer);
           try{ lsSet(LS.state, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}

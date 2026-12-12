@@ -336,7 +336,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 [hidden]{display:none !important;}
 
 .chooser{
-  min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  box-sizing:border-box;width:100%;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
   gap:16px;padding:24px;text-align:center;
 }
 .chooser h2{margin:0;font-size:22px;}
@@ -348,6 +348,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 }
 .mode-btns{display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px;}
 .mode-btns button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
   border:1px solid var(--line);background:var(--panel);color:var(--text);
   border-radius:16px;padding:20px 16px;font-size:18px;font-weight:700;
 }
@@ -355,11 +356,13 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 .mode-btns button:active{transform:scale(.97);}
 .mode-btns button:disabled{opacity:.4;}
 .slot-info{font-size:12px;color:var(--muted);}
-.roles-help{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;text-align:left;}
-.roles-help div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);line-height:1.4;}
+.chooser > *{max-width:100%;}
+.roles-help{box-sizing:border-box;width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;text-align:left;}
+.roles-help div{text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);line-height:1.4;}
 .roles-help b{color:var(--text);font-size:14px;}
-.gate{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;max-width:320px;}
-.gate button{border:0;background:var(--accent,#2f7bff);color:#fff;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700;width:220px;}
+.gate{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;max-width:320px;box-sizing:border-box;}
+.gate > .mode-btns, .gate > .room-cards{align-self:stretch;}
+#pwBtn{border:0;background:var(--accent,#2f7bff);color:#fff;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700;width:220px;}
 .room-cards{display:flex;gap:10px;width:100%;max-width:420px;}
 .room-card{flex:1;border:2px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:12px 8px;font-size:16px;font-weight:700;}
 .room-card small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;}

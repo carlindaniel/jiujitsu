@@ -353,6 +353,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 }
 .mode-btns button small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;}
 .mode-btns button:active{transform:scale(.97);}
+.mode-btns button:disabled{opacity:.4;}
+.slot-info{font-size:12px;color:var(--muted);}
 
 /* ---- Placar (notebook) ---- */
 .display{
@@ -457,10 +459,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   <label>Código da sala (igual nos dois aparelhos)
     <input id="roomInput" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false">
   </label>
+  <div class="warn-box" id="lockMsg" hidden style="max-width:320px;text-align:left"></div>
   <div class="mode-btns">
     <button id="pickControl">📱 Celular<small>Marcar pontos, tempo, nomes e foto</small></button>
     <button id="pickDisplay">💻 Notebook<small>Só exibir o placar</small></button>
   </div>
+  <div class="slot-info" id="slotInfo">Cada código aceita 1 celular e 1 notebook.</div>
   <div class="b-pub-title">🏆 Chaves desta sala</div>
   <div class="bview b-pub" id="pubChaves"></div>
 </div>
@@ -624,7 +628,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
   const LS = {
     state:'arbitro_luta_state_v1', mode:'placar_modo', room:'placar_sala',
-    chaves:'placar_chaves_v1', pending:'placar_pendentes_v1'
+    chaves:'placar_chaves_v1', pending:'placar_pendentes_v1', device:'placar_aparelho'
   };
   const el = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
@@ -719,6 +723,36 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     flushPending();
   }
 
+  // ---------- Bloqueio por sala: 1 celular + 1 notebook por código ----------
+  const DEVICE = (() => { let d = lsGet(LS.device); if(!d){ d = uuid(); lsSet(LS.device, d); } return d; })();
+  let heldRole = null;
+  // ok=false => a vaga já está com outro aparelho. Falha de rede/SQL ausente não bloqueia (warn).
+  async function claimSlot(sala, papel){
+    if(!cloud) return { ok: true, skipped: true };
+    try{
+      const { data, error } = await cloud.rpc('claim_slot', { p_sala: sala, p_papel: papel, p_device: DEVICE });
+      if(error){ console.warn('Bloqueio de sala indisponível:', error.message); return { ok: true, warn: true }; }
+      return { ok: data === true };
+    }catch(e){ return { ok: true, warn: true }; }
+  }
+  function releaseSlot(sala, papel){
+    if(!cloud) return;
+    try{
+      fetch(SUPABASE_URL + '/rest/v1/rpc/release_slot', {
+        method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+        body: JSON.stringify({ p_sala: sala, p_papel: papel, p_device: DEVICE })
+      });
+    }catch(e){}
+  }
+  function holdSlot(papel){
+    heldRole = papel;
+    const beat = () => claimSlot(room, papel).then(r => { if(!r.ok) location.reload(); });
+    setInterval(beat, 20000);
+    document.addEventListener('visibilitychange', () => { if(!document.hidden) beat(); });
+    window.addEventListener('pagehide', e => { if(!e.persisted) releaseSlot(room, papel); });
+  }
+
   // ---------- Escolha de modo ----------
   function showOnly(which){
     el('chooser').hidden = which !== 'chooser';
@@ -741,8 +775,22 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   if(mode !== 'controle' && mode !== 'placar') mode = lsGet(LS.mode);
   if(mode === 'controle' || mode === 'placar'){
     lsSet(LS.mode, mode); lsSet(LS.room, room);
-    showOnly(mode);
-    if(mode === 'controle') startControl(); else startDisplay();
+    claimSlot(room, mode).then(r => {
+      if(r.ok){
+        showOnly(mode);
+        if(mode === 'controle') startControl(); else startDisplay();
+        if(!r.skipped && !r.warn) holdSlot(mode);
+      } else {
+        el('roomInput').value = room;
+        const lm = el('lockMsg');
+        lm.hidden = false;
+        lm.textContent = '🔒 A sala "' + room + '" já está em uso por outro ' + (mode === 'controle' ? 'celular' : 'notebook') +
+          '. Cada código aceita 1 celular e 1 notebook. Use outro código, ou tente de novo em até 1 minuto depois que o outro aparelho fechar.';
+        showOnly('chooser');
+        setConn('warn', '');
+        startChooser();
+      }
+    });
   } else {
     el('roomInput').value = room;
     showOnly('chooser');
@@ -1368,6 +1416,17 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       list = mergeLists(localChaves(), null); render();
       const remote = await cloudChaves();
       if(remote && mine === room){ list = mergeLists(list, remote); render(); }
+      if(cloud){
+        const { data, error } = await cloud.rpc('slot_status', { p_sala: mine, p_device: DEVICE });
+        if(!error && Array.isArray(data) && mine === room){
+          const busy = {};
+          data.forEach(x => busy[x.papel] = x.ocupado);
+          el('pickControl').disabled = !!busy.controle;
+          el('pickDisplay').disabled = !!busy.placar;
+          el('slotInfo').textContent = 'Sala ' + mine + ' · 📱 Celular: ' + (busy.controle ? 'ocupado' : 'livre') +
+            ' · 💻 Notebook: ' + (busy.placar ? 'ocupado' : 'livre');
+        }
+      }
     }
     box.addEventListener('click', e => {
       const b = e.target.closest('[data-act]'); if(!b) return;

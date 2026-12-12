@@ -497,6 +497,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         <button id="pickDisplay">🖥 Monitor</button>
         <button id="pickManager">🛠 Gestor</button>
       </div>
+      <button class="btn-sec logout" data-ask="0" style="width:220px">🔒 Sair</button>
     </div>
     <div class="gate" id="stepRoom" hidden style="max-width:420px">
       <p id="roomTitle">Escolha o tatame</p>
@@ -528,6 +529,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <span class="conn" id="connD"></span>
     <button id="fsBtn">Tela cheia</button>
     <button class="switch-mode">← Início</button>
+    <button class="logout" data-ask="1">🔒 Sair</button>
   </div>
 </div>
 
@@ -540,6 +542,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <div class="hdr-btns">
       <button class="reset-btn" id="viewBtn">Chaves</button>
       <button class="reset-btn switch-mode">← Início</button>
+      <button class="reset-btn logout" data-ask="1">🔒 Sair</button>
       <button class="reset-btn" id="newFightBtn" hidden>Descartar luta</button>
     </div>
   </header>
@@ -844,6 +847,13 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     location.href = location.pathname + '?modo=' + mode + '&sala=' + room;
   }
   // Arbitrar e Monitor pedem o tatame (passo seguinte); o Gestor entra direto. Tratado em startChooser.
+
+  // Sair: esquece a senha neste aparelho e volta para a tela de senha
+  document.querySelectorAll('.logout').forEach(b => b.addEventListener('click', ()=>{
+    if(b.dataset.ask === '1' && !confirm('Sair? Será preciso digitar a senha de novo neste aparelho.')) return;
+    lsSet(LS.senha, ''); lsSet(LS.liberado, ''); lsSet(LS.mode, '');
+    location.href = location.pathname;
+  }));
 
   // "?sala=xxx" sem "modo" abre direto a tela inicial (voltar do app)
   const wantChooser = params.has('sala') && !params.get('modo');

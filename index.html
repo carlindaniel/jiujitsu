@@ -355,6 +355,11 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 .mode-btns button:active{transform:scale(.97);}
 .mode-btns button:disabled{opacity:.4;}
 .slot-info{font-size:12px;color:var(--muted);}
+.empty-fight{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;padding:48px 16px;color:var(--muted);font-size:14px;}
+.empty-fight b{color:var(--text);font-size:17px;}
+#fightView.idle > :not(#emptyFight){display:none !important;}
+#fightView:not(.idle) > #emptyFight{display:none;}
+.d-idle{position:absolute;inset:0;z-index:3;background:#000;color:#8a919c;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(24px,4vw,64px);font-weight:700;padding:4vw;}
 
 /* ---- Placar (notebook) ---- */
 .display{
@@ -482,6 +487,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <div class="d-name" id="dNameR">—</div>
     <div class="d-score" id="dScoreR">0</div>
   </div>
+  <div class="d-idle" id="dIdle">🥋 Aguardando a próxima luta…</div>
   <div class="d-result" id="dResult" hidden>
     <div class="d-res-tag" id="dResTag"></div>
     <div class="d-res-name" id="dResName"></div>
@@ -504,12 +510,17 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <div class="hdr-btns">
       <button class="reset-btn" id="viewBtn">Chaves</button>
       <button class="reset-btn switch-mode">Modo</button>
-      <button class="reset-btn" id="newFightBtn">Nova luta</button>
+      <button class="reset-btn" id="newFightBtn" hidden>Descartar luta</button>
     </div>
   </header>
 
   <div class="fview" id="fightView">
   <div class="ctx" id="ctxLabel" hidden></div>
+  <div class="empty-fight" id="emptyFight">
+    <b>Nenhuma luta carregada</b>
+    <span>As lutas vêm das chaves. Abra a tela Chaves e toque em <b style="font-size:inherit">▶ Iniciar esta luta</b>.</span>
+    <button class="btn-main" id="openChavesBtn">Abrir chaves</button>
+  </div>
 
   <div class="fighter-card">
     <div class="photo-box" id="photoBox">
@@ -1452,6 +1463,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     }
     function onState(d, live){
       if(!d) return;
+      if(!d.ctx){ el('dIdle').hidden = false; el('dResult').hidden = true; return; }
+      el('dIdle').hidden = true;
       el('dNameL').textContent = d.nameL || '—';
       el('dNameR').textContent = d.nameR || '—';
       el('dScoreL').textContent = d.scoreL || 0;
@@ -1520,7 +1533,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     function safeLoad(){
       try{ const raw = lsGet(LS.state); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
     }
-    const saved = safeLoad() || {};
+    const saved0 = safeLoad() || {};
+    // só vale luta carregada de uma chave que ainda existe; o resto (luta avulsa antiga) é descartado
+    const ctxOk = !!(saved0.ctx && localChaves().some(c => c.id === saved0.ctx.chaveId));
+    const startedBlank = !ctxOk;
+    const dur0 = (saved0.timer && saved0.timer.durationSec) || saved0.durationSec || 180;
+    const saved = ctxOk ? saved0 : { timer: { durationSec: dur0, remaining: dur0, running: false }, savedAt: 0 };
 
     const state = {
       photo: saved.photo || null,                 // foto fica só neste aparelho
@@ -1582,6 +1600,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
     // ---- Nomes ----
     nameL.value = state.nameL; nameR.value = state.nameR;
+    nameL.readOnly = true; nameR.readOnly = true;   // os nomes vêm da chave
     nameL.addEventListener('input', ()=>{ state.nameL = nameL.value; persist(); renderEnd(); });
     nameR.addEventListener('input', ()=>{ state.nameR = nameR.value; persist(); renderEnd(); });
 
@@ -1661,6 +1680,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     }
     function startTimer(){
       if(running) return;
+      if(!state.ctx) return;                 // só roda cronômetro de luta de chave
       if(state.result) return;               // luta já encerrada
       if(remaining <= 0) remaining = state.durationSec;
       endAt = Date.now() + remaining * 1000;
@@ -1724,6 +1744,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         c.hidden = false;
         c.textContent = '🏆 ' + state.ctx.chaveNome + ' · ' + state.ctx.fase;
       } else c.hidden = true;
+      el('fightView').classList.toggle('idle', !state.ctx);
+      el('newFightBtn').hidden = !state.ctx;
     }
 
     // ---- Nova luta (limpa tudo) ----
@@ -1744,9 +1766,9 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       renderCtx();
     }
     el('newFightBtn').addEventListener('click', ()=>{
-      const msg = (!state.result && state.ctx)
-        ? 'Há uma luta de chave em andamento sem resultado. Descartar e iniciar nova luta?'
-        : 'Iniciar nova luta? Foto, nomes e pontos serão apagados.';
+      const msg = state.result
+        ? 'Fechar esta luta e limpar o placar? O resultado já registrado na chave não muda.'
+        : 'Descartar esta luta? Os pontos e o tempo desta luta serão apagados; a luta continua pendente na chave.';
       if(!confirm(msg)) return;
       resetFight();
       persist();
@@ -1793,8 +1815,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const w = pickW || leader();
       if(!w){ el('endMsg').textContent = 'Escolha o vencedor (placar empatado).'; return; }
       const m = pickM || 'pontos';
-      pauseTimer();
-
       let ch = null, match = null, fkey = null;
       if(state.ctx){
         ch = localChaves().find(c => c.id === state.ctx.chaveId) || null;
@@ -1804,6 +1824,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
           match = ff ? ff.m : null;
         }
       }
+      if(!ch || !match){
+        el('endMsg').textContent = 'Só dá para encerrar lutas iniciadas por uma chave. Abra Chaves (e atualize a lista) e inicie a luta por lá.';
+        return;
+      }
+      if(match.w){ el('endMsg').textContent = 'Esta luta já tem resultado na chave.'; return; }
+      pauseTimer();
       const nomeL = match ? match.a : (state.nameL || 'Esquerda');
       const nomeR = match ? match.b : (state.nameR || 'Direita');
       const vencedor = w === 'L' ? nomeL : nomeR;
@@ -2166,6 +2192,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     adoptTimer(saved.timer);
     showView('fight');
 
+    el('openChavesBtn').addEventListener('click', ()=> showView('bracket'));
+    if(startedBlank) persist();            // limpa também o que estava no placar/banco
     flushPending();
     window.addEventListener('online', flushPending);
     setInterval(()=>{ if(pendingList().length) flushPending(); }, 10000);

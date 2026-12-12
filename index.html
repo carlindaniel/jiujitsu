@@ -417,6 +417,29 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 .b-list-item{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:14px;font-size:15px;font-weight:700;}
 .b-list-item small{display:block;color:var(--muted);font-weight:500;margin-top:3px;}
 
+.b-pub{width:100%;max-width:520px;text-align:left;flex:none;}
+.b-pub-title{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.5px;text-transform:uppercase;text-align:center;margin-top:8px;}
+.b-dur{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+.b-dur input{width:64px;background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 4px;text-align:center;font-size:15px;font-weight:700;}
+.b-time{font-size:12px;color:var(--muted);}
+
+.b-bye{font-size:12px;color:var(--muted);padding:2px 8px;}
+.b-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.b-actions .btn-sec{flex:1;}
+.a-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px;}
+.a-row small{display:block;color:var(--muted);font-size:11px;margin-top:2px;}
+.a-row button{flex:none;}
+.a-add{display:flex;gap:8px;}
+.a-add input{flex:1;min-width:0;background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font-size:15px;}
+.warn-box{background:var(--red-dim);border:1px solid var(--danger);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--text);}
+
+.podio{display:flex;flex-direction:column;gap:6px;}
+.pod{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;}
+.pod1{border-color:#e0b02f;background:linear-gradient(135deg,rgba(224,176,47,.22),transparent);}
+.pod2{border-color:#9aa3ad;}
+.pod3{border-color:#b9773a;}
+.d-res-podio{display:flex;flex-direction:column;gap:1vh;font-size:clamp(18px,3vw,48px);font-weight:700;margin-top:2vh;}
+
 /* ---- Resultado no placar ---- */
 .d-result{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;padding:4vw;}
 .d-result.l{background:linear-gradient(160deg,#c0281f,#4d0d0a);}
@@ -438,6 +461,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <button id="pickControl">📱 Celular<small>Marcar pontos, tempo, nomes e foto</small></button>
     <button id="pickDisplay">💻 Notebook<small>Só exibir o placar</small></button>
   </div>
+  <div class="b-pub-title">🏆 Chaves desta sala</div>
+  <div class="bview b-pub" id="pubChaves"></div>
 </div>
 
 <div class="display" id="displayView" hidden>
@@ -457,6 +482,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <div class="d-res-tag" id="dResTag"></div>
     <div class="d-res-name" id="dResName"></div>
     <div class="d-res-met" id="dResMet"></div>
+    <div class="d-res-podio" id="dResPodio"></div>
   </div>
   <div class="d-tools">
     <span class="conn" id="connD"></span>
@@ -669,7 +695,9 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       let list;
       while((list = pendingList()).length){
         const it = list[0];
-        const { error } = await cloud.from(it.table).upsert(it.row);
+        const { error } = it.op === 'delete'
+          ? await cloud.from(it.table).delete().eq('id', it.row.id)
+          : await cloud.from(it.table).upsert(it.row);
         if(error){ setConn('err','Erro ao enviar (vai tentar de novo)'); console.error(error); return; }
         const cur = pendingList();
         if(cur.length && JSON.stringify(cur[0]) === JSON.stringify(it)) cur.shift();
@@ -677,6 +705,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       }
       setConn('ok','Online · sala ' + room);
     } finally { flushing = false; }
+  }
+  function dbQueueDelete(table, id){
+    const list = pendingList().filter(it => !(it.table === table && it.row.id === id));
+    list.push({ table, op:'delete', row:{ id } });
+    lsSet(LS.pending, JSON.stringify(list));
+    flushPending();
   }
   function dbQueue(table, row){
     const list = pendingList().filter(it => !(it.table === table && it.row.id === row.id));
@@ -713,6 +747,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     el('roomInput').value = room;
     showOnly('chooser');
     setConn('warn', '');
+    startChooser();
   }
 
   // =====================================================
@@ -739,12 +774,9 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     const name = m[side];
     if(r + 1 < rodadas.length){
       rodadas[r+1][i >> 1][i % 2 === 0 ? 'a' : 'b'] = name;
-    } else {
-      ch.campeao = name;
-      ch.status = 'finalizada';
     }
   }
-  function buildBracket(nome, atletas, shuffle){
+  function buildBracket(nome, atletas, shuffle, duracao){
     const list = atletas.slice();
     if(shuffle){
       for(let i = list.length-1; i > 0; i--){
@@ -765,7 +797,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     const now = new Date().toISOString();
     const ch = {
       id: uuid(), sala: room, nome, status: 'em_andamento', campeao: null,
-      data: { atletas: list, rodadas }, created_at: now, updated_at: now
+      data: { formato: 'mata', atletas: list, rodadas, duracao }, created_at: now, updated_at: now
     };
     r1.forEach((m, i) => {
       if(!m.a || !m.b){ m.bye = true; setWinner(ch, 0, i, m.a ? 'a' : 'b'); }
@@ -780,6 +812,521 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         if(m.a && m.b && !m.w) return { r, i };
       }
     return null;
+  }
+
+  // ---- lógica da chave: atletas e resultados ----
+  function deadMap(ch){
+    const rs = ch.data.rodadas, dead = rs.map(() => []);
+    rs.forEach((rd, r) => rd.forEach((m, i) => {
+      dead[r][i] = r === 0 ? (!m.a && !m.b) : (dead[r-1][2*i] && dead[r-1][2*i+1]);
+    }));
+    return dead;
+  }
+  // desfaz o vencedor de (r,i) e tira ele das fases seguintes (só avanços sem luta real)
+  function clearUp(ch, r, i){
+    const rs = ch.data.rodadas, m = rs[r][i];
+    m.w = null; m.bye = false;
+    delete m.metodo; delete m.pa; delete m.pb; delete m.tr; delete m.dur; delete m.lutaId;
+    if(r + 1 < rs.length){
+      const nm = rs[r+1][i >> 1];
+      if(nm.w) clearUp(ch, r+1, i >> 1);
+      nm[i % 2 === 0 ? 'a' : 'b'] = null;
+    }
+  }
+  // quem fica sozinho (sem adversário possível) avança; recalcula o campeão
+  function normalize(ch){
+    const rs = ch.data.rodadas;
+    let changed = true, guard = 0;
+    while(changed && guard++ < 100){
+      changed = false;
+      const dead = deadMap(ch);
+      rs.forEach((rd, r) => rd.forEach((m, i) => {
+        if(m.w) return;
+        let solo = null;
+        if(m.a && !m.b && (r === 0 || dead[r-1][2*i+1])) solo = 'a';
+        if(m.b && !m.a && (r === 0 || dead[r-1][2*i])) solo = 'b';
+        if(solo){ m.bye = true; setWinner(ch, r, i, solo); changed = true; }
+      }));
+    }
+    return finalizeMata(ch);
+  }
+  // o resultado em (r,i) está "travado" (alguém já lutou de verdade a partir dele)?
+  function blocked(ch, r, i, live){
+    const rs = ch.data.rodadas, m = rs[r][i];
+    if(!m.w) return false;
+    if(!m.bye) return true;
+    if(r + 1 >= rs.length) return false;
+    const nr = r + 1, ni = i >> 1;
+    if(live && live.r === nr && live.i === ni) return true;
+    return blocked(ch, nr, ni, live);
+  }
+  // motivo pelo qual um atleta não pode ser removido (null = pode)
+  function removeBlock(ch, i, side, live){
+    const rs = ch.data.rodadas;
+    let r = 0;
+    while(true){
+      const m = rs[r][i];
+      if(live && live.r === r && live.i === i) return 'live';
+      if(!m.w) return null;
+      if(m.w !== side || !m.bye) return 'fought';
+      if(r + 1 >= rs.length) return null;
+      side = (i % 2 === 0) ? 'a' : 'b';
+      i = i >> 1; r++;
+    }
+  }
+  function athletesOf(ch){
+    const out = [];
+    ch.data.rodadas[0].forEach((m, i) => ['a','b'].forEach(sd => { if(m[sd]) out.push({ name: m[sd], i, s: sd }); }));
+    return out;
+  }
+  function findFree(ch, live){
+    const rs = ch.data.rodadas, r0 = rs[0];
+    for(let i = 0; i < r0.length; i++){
+      const m = r0[i];
+      if(!!m.a !== !!m.b && !blocked(ch, 0, i, live)) return { i, side: m.a ? 'b' : 'a' };
+    }
+    for(let i = 0; i < r0.length; i++){
+      const m = r0[i];
+      if(m.a || m.b) continue;
+      if(rs.length > 1){
+        const ni = i >> 1, nm = rs[1][ni];
+        if(live && live.r === 1 && live.i === ni) continue;
+        if(nm.w && blocked(ch, 1, ni, live)) continue;
+      }
+      return { i, side: 'a' };
+    }
+    return null;
+  }
+  function placeAthlete(ch, slot, name){
+    const rs = ch.data.rodadas, m = rs[0][slot.i];
+    const wasEmpty = !m.a && !m.b;
+    m[slot.side] = name;
+    if(m.w) clearUp(ch, 0, slot.i);
+    else if(wasEmpty && rs.length > 1){
+      const nm = rs[1][slot.i >> 1];
+      if(nm.w) clearUp(ch, 1, slot.i >> 1);
+    }
+    m.bye = false;
+    ch.data.atletas.push(name);
+  }
+  // cria uma fase extra no início (todos "passam direto"), abrindo vagas para novos atletas
+  function expandBracket(ch){
+    const old = ch.data.rodadas, nr0 = [];
+    old[0].forEach(m => { nr0.push({ a: m.a, b: null, w: null }); nr0.push({ a: m.b, b: null, w: null }); });
+    ch.data.rodadas = [nr0].concat(old);
+    normalize(ch);
+  }
+  // lutas que dependem do resultado de (r,i): ele mesmo + o que veio depois com o vencedor
+  function cascadeOf(ch, r, i){
+    const rs = ch.data.rodadas, list = [{ r, i }];
+    let cr = r, ci = i;
+    while(cr + 1 < rs.length){
+      const nr = cr + 1, ni = ci >> 1;
+      if(!rs[nr][ni].w) break;
+      list.push({ r: nr, i: ni }); cr = nr; ci = ni;
+    }
+    return list;
+  }
+
+  // =====================================================
+  //  FORMATOS DA CHAVE (conforme a quantidade de atletas)
+  //   2: luta única · 3: todos contra todos · 4: 2 lutas + final + 3º lugar
+  //   5: 3 rodadas · 6: 2 grupos de 3 + disputa de 1º, 2º e 3º lugar · 7+: mata-mata
+  // =====================================================
+  function fmtFor(n){ return n === 2 ? 'dupla' : n === 3 ? 'rr3' : n === 4 ? 'quatro' : n === 5 ? 'cinco' : n === 6 ? 'seis' : 'mata'; }
+  function fmtOf(ch){ return ch.data.formato || 'mata'; }
+  const FORMATO_TXT = {
+    dupla: 'Luta única', rr3: 'Todos contra todos', quatro: '2 lutas + final + disputa de 3º lugar',
+    cinco: '3 rodadas (vitórias, finalizações, confronto direto)', seis: '2 grupos de 3 + disputa de 1º, 2º e 3º lugar', mata: 'Mata-mata + disputa de 3º lugar'
+  };
+  function ctxKey(c){ return c.key || (c.r + ':' + c.i); }
+  function mkFight(key, fase, a, b, extra){ return Object.assign({ key, fase, a, b, w: null, level: 0, grp: 0 }, extra || {}); }
+  const winOf = f => (f && f.w) ? f[f.w] : null;
+  const loseOf = f => (f && f.w) ? f[f.w === 'a' ? 'b' : 'a'] : null;
+
+  function buildFixed(nome, atletas, shuffle, duracao){
+    const A = atletas.slice();
+    if(shuffle){
+      for(let i = A.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [A[i], A[j]] = [A[j], A[i]]; }
+    }
+    const f = fmtFor(A.length);
+    let lutas = [];
+    if(f === 'dupla') lutas = [mkFight('l1', 'Luta única', A[0], A[1])];
+    else if(f === 'rr3') lutas = [['l1',0,1],['l2',1,2],['l3',0,2]].map(([k,x,y]) => mkFight(k, 'Todos contra todos', A[x], A[y]));
+    else if(f === 'quatro') lutas = [mkFight('l1', 'Rodada 1', A[0], A[1]), mkFight('l2', 'Rodada 1', A[2], A[3])];
+    else if(f === 'cinco'){
+      lutas = [['Rodada 1',0,1],['Rodada 1',2,3],['Rodada 2',0,4],['Rodada 2',1,2],['Rodada 3',3,4],['Rodada 3',0,2]]
+        .map(([fa,x,y], k) => mkFight('l' + (k+1), fa, A[x], A[y]));
+    } else if(f === 'seis'){
+      [[1,0],[2,3]].forEach(([g,o]) => [[0,1],[1,2],[0,2]].forEach(([x,y], k) =>
+        lutas.push(mkFight('g' + g + '-' + (k+1), 'Grupo ' + g, A[o+x], A[o+y], { grp: g }))));
+    }
+    const now = new Date().toISOString();
+    return { id: uuid(), sala: room, nome, status: 'em_andamento', campeao: null,
+      data: { formato: f, atletas: A, lutas, duracao }, created_at: now, updated_at: now };
+  }
+  function buildFor(nome, atletas, shuffle, duracao){
+    const ch = atletas.length >= 7 ? buildBracket(nome, atletas, shuffle, duracao) : buildFixed(nome, atletas, shuffle, duracao);
+    finalizeChave(ch);
+    return ch;
+  }
+  function firstDuplicate(list){
+    const seen = {};
+    for(const n of list){ const k = n.toLowerCase(); if(seen[k]) return n; seen[k] = 1; }
+    return null;
+  }
+
+  // ---- classificação: vitórias > finalizações > confronto direto > nova luta ----
+  function tallyOf(names, fights){
+    const t = {};
+    names.forEach(n => t[n] = { w: 0, f: 0 });
+    fights.forEach(f => {
+      if(!f.w) return;
+      const win = f[f.w];
+      if(!t[win]) return;
+      t[win].w++;
+      if(f.metodo === 'finalizacao') t[win].f++;
+    });
+    return t;
+  }
+  function classesOf(names, t){
+    const sorted = names.slice().sort((x, y) => t[y].w - t[x].w || t[y].f - t[x].f);
+    const classes = [];
+    sorted.forEach(n => {
+      const last = classes[classes.length-1];
+      if(last && t[last[0]].w === t[n].w && t[last[0]].f === t[n].f) last.push(n); else classes.push([n]);
+    });
+    return classes;
+  }
+  // resolve um empate entre os atletas de T no nível L (0 = lutas normais; 1+ = desempates)
+  // devolve a ordem (melhor primeiro) ou null se ainda faltam lutas (pede novas em ec.need)
+  function resolveTie(T, L, fights, ec){
+    if(T.length < 2) return T.slice();
+    const F = fights.filter(f => f.level === L && T.includes(f.a) && T.includes(f.b));
+    if(T.length === 2){
+      const f = F[0];
+      if(!f){
+        if(L === 0) return resolveTie(T, 1, fights, ec);
+        ec.need.push({ a: T[0], b: T[1], level: L, grp: ec.grp });
+        return null;
+      }
+      if(f.level >= 1) ec.used.add(f.key);
+      if(!f.w) return null;
+      const win = f[f.w];
+      return [win, win === f.a ? f.b : f.a];
+    }
+    if(L > 0) F.forEach(f => ec.used.add(f.key));
+    if(F.some(f => !f.w)) return null;
+    if(L > 0){
+      let miss = false;
+      for(let i = 0; i < T.length; i++) for(let j = i+1; j < T.length; j++){
+        if(!F.some(f => (f.a === T[i] && f.b === T[j]) || (f.a === T[j] && f.b === T[i]))){
+          ec.need.push({ a: T[i], b: T[j], level: L, grp: ec.grp }); miss = true;
+        }
+      }
+      if(miss) return null;
+    }
+    const classes = classesOf(T, tallyOf(T, F));
+    if(classes.length === 1) return resolveTie(T, L + 1, fights, ec);
+    const out = []; let bad = false;
+    classes.forEach(cls => { const r = resolveTie(cls, L, fights, ec); if(!r) bad = true; else out.push(...r); });
+    return bad ? null : out;
+  }
+  function rankNames(names, fights, ec, upto){
+    const reg = fights.filter(f => f.level === 0);
+    if(reg.some(f => !f.w)) return { order: [], complete: false };
+    const classes = classesOf(names, tallyOf(names, reg));
+    const order = []; let pos = 0;
+    for(const cls of classes){
+      if(pos >= upto){ cls.forEach(n => order.push(n)); pos += cls.length; continue; }
+      const r = resolveTie(cls, 0, fights, ec);
+      if(!r) return { order, complete: false };
+      r.forEach(n => order.push(n)); pos += r.length;
+    }
+    return { order, complete: true };
+  }
+  function groupsOf(ch){
+    const fm = fmtOf(ch), at = ch.data.atletas;
+    if(fm === 'rr3' || fm === 'cinco') return [{ id: 0, nome: 'Classificação', names: at }];
+    if(fm === 'seis') return [{ id: 1, nome: 'Grupo 1', names: at.slice(0,3) }, { id: 2, nome: 'Grupo 2', names: at.slice(3,6) }];
+    return [];
+  }
+  // lutas que dependem de resultados (final, 3º lugar, desempates)
+  function computeSpecs(ch){
+    const fm = fmtOf(ch), L = ch.data.lutas, specs = [], ranks = {};
+    const ec = { need: [], used: new Set(), grp: 0 };
+    groupsOf(ch).forEach(g => {
+      ec.grp = g.id;
+      ranks[g.id] = rankNames(g.names, L.filter(f => f.grp === g.id), ec, 3);
+    });
+    const tbKey = n => 'tb' + n.grp + '-' + n.level + '-' + [n.a, n.b].sort().join('|');
+    const tbFase = n => 'Desempate' + (n.grp ? ' · Grupo ' + n.grp : '') + (n.level > 1 ? ' (rodada ' + n.level + ')' : '');
+    L.filter(f => f.tb && ec.used.has(f.key)).forEach(f => specs.push({ key: f.key, fase: f.fase, a: f.a, b: f.b, level: f.level, grp: f.grp, tb: true }));
+    ec.need.forEach(n => {
+      const key = tbKey(n);
+      if(!specs.some(sp => sp.key === key)) specs.push({ key, fase: tbFase(n), a: n.a, b: n.b, level: n.level, grp: n.grp, tb: true });
+    });
+    const reg = L.filter(f => !f.dyn);
+    if(fm === 'quatro' && reg.length === 2 && reg[0].w && reg[1].w){
+      specs.push({ key: 'final', fase: 'Final (1º e 2º lugar)', a: winOf(reg[0]), b: winOf(reg[1]), grp: -1 });
+      specs.push({ key: 'terceiro', fase: 'Disputa de 3º lugar', a: loseOf(reg[0]), b: loseOf(reg[1]), grp: -1 });
+    }
+    if(fm === 'seis' && ranks[1] && ranks[2] && ranks[1].complete && ranks[2].complete){
+      const o1 = ranks[1].order, o2 = ranks[2].order;
+      specs.push({ key: 'final', fase: 'Disputa do 1º lugar', a: o1[0], b: o2[0], grp: -1 });
+      specs.push({ key: 'p2', fase: 'Disputa do 2º lugar', a: o1[1], b: o2[1], grp: -1 });
+      specs.push({ key: 'p3', fase: 'Disputa do 3º lugar', a: o1[2], b: o2[2], grp: -1 });
+    }
+    return { specs, ranks };
+  }
+  function reconcileFights(ch, specs, orphans){
+    const L = ch.data.lutas;
+    let changed = false;
+    for(let k = L.length - 1; k >= 0; k--){
+      const f = L[k];
+      if(!f.dyn) continue;
+      const sp = specs.find(x => x.key === f.key);
+      if(!sp || sp.a !== f.a || sp.b !== f.b){
+        if(f.w && f.lutaId) orphans.push(f.lutaId);
+        L.splice(k, 1); changed = true;
+      } else f.fase = sp.fase;
+    }
+    specs.forEach(sp => {
+      if(!L.some(f => f.key === sp.key)){
+        L.push(Object.assign({ w: null, level: 0, grp: 0, dyn: true }, sp)); changed = true;
+      }
+    });
+    return changed;
+  }
+  function computePodio(ch){
+    const fm = fmtOf(ch), out = [];
+    if(fm === 'mata'){
+      const rs = ch.data.rodadas, fin = rs[rs.length-1][0];
+      if(fin.w){
+        out.push(fin[fin.w], fin[fin.w === 'a' ? 'b' : 'a']);
+        const t = ch.data.terceiro;
+        if(t && t.w) out.push(t[t.w]);
+      }
+    } else if(fm === 'dupla'){
+      const f = ch.data.lutas[0];
+      if(f.w) out.push(winOf(f), loseOf(f));
+    } else if(fm === 'rr3' || fm === 'cinco'){
+      const rk = ch.data.rank && ch.data.rank[0];
+      if(rk && rk.complete) rk.order.slice(0, 3).forEach(n => out.push(n));
+    } else if(fm === 'seis'){
+      // cada luta de colocação define um lugar: o vencedor fica com ele
+      const g = k => ch.data.lutas.find(f => f.key === k);
+      for(const n of [winOf(g('final')), winOf(g('p2')), winOf(g('p3'))]){ if(!n) break; out.push(n); }
+    } else {
+      const fin = ch.data.lutas.find(f => f.key === 'final');
+      const t = ch.data.lutas.find(f => f.key === 'terceiro');
+      if(fin && fin.w){
+        out.push(winOf(fin), loseOf(fin));
+        if(t && t.w) out.push(winOf(t));
+      }
+    }
+    return out;
+  }
+  function setPodio(ch){
+    const p = computePodio(ch);
+    ch.data.podio = p;
+    ch.campeao = p[0] || null;
+    ch.status = p.length >= Math.min(3, ch.data.atletas.length) ? 'finalizada' : 'em_andamento';
+  }
+  // 3º lugar do mata-mata: perdedores das semifinais
+  function finalizeMata(ch){
+    const orphans = [], rs = ch.data.rodadas;
+    let want = null;
+    if(rs.length >= 2 && rs[rs.length-2].length === 2){
+      const lose = m => (m.w && m.a && m.b) ? m[m.w === 'a' ? 'b' : 'a'] : null;
+      const x = lose(rs[rs.length-2][0]), y = lose(rs[rs.length-2][1]);
+      if(x && y) want = { a: x, b: y };
+    }
+    const cur = ch.data.terceiro;
+    if(cur && (!want || cur.a !== want.a || cur.b !== want.b)){
+      if(cur.w && cur.lutaId) orphans.push(cur.lutaId);
+      ch.data.terceiro = null;
+    }
+    if(want && !ch.data.terceiro) ch.data.terceiro = { a: want.a, b: want.b, w: null };
+    setPodio(ch);
+    return orphans;
+  }
+  // recalcula tudo que depende de resultados; devolve ids de lutas que perderam o resultado
+  function finalizeChave(ch){
+    if(fmtOf(ch) === 'mata') return normalize(ch);
+    const orphans = [];
+    for(let k = 0; k < 40; k++){
+      const r = computeSpecs(ch);
+      ch.data.rank = r.ranks;
+      if(!reconcileFights(ch, r.specs, orphans)) break;
+    }
+    setPodio(ch);
+    return orphans;
+  }
+
+  // ---- acesso uniforme às lutas ----
+  function fightList(ch){
+    const out = [];
+    if(fmtOf(ch) === 'mata'){
+      const rs = ch.data.rodadas, R = rs.length, dead = deadMap(ch);
+      rs.forEach((rd, r) => rd.forEach((m, i) => {
+        if(dead[r][i] || m.bye) return;
+        out.push({ key: r + ':' + i, r, i, fase: faseLabel(R, r), m });
+      }));
+      if(ch.data.terceiro) out.push({ key: 'terceiro', fase: 'Disputa de 3º lugar', m: ch.data.terceiro });
+    } else {
+      ch.data.lutas.forEach(m => out.push({ key: m.key, fase: m.fase, m }));
+    }
+    return out;
+  }
+  function getFight(ch, key){ return fightList(ch).find(f => f.key === key) || null; }
+  function nextFightKey(ch){
+    const f = fightList(ch).find(x => x.m.a && x.m.b && !x.m.w);
+    return f ? f.key : null;
+  }
+  function hasResults(ch){ return fightList(ch).some(f => f.m.w); }
+  function clearResult(ch, key){
+    const mm = /^(\d+):(\d+)$/.exec(key);
+    if(fmtOf(ch) === 'mata' && mm){ clearUp(ch, +mm[1], +mm[2]); return; }
+    const f = getFight(ch, key);
+    if(!f) return;
+    f.m.w = null;
+    ['metodo','pa','pb','tr','dur','lutaId'].forEach(k => delete f.m[k]);
+  }
+  function setFightWinner(ch, key, side){
+    const mm = /^(\d+):(\d+)$/.exec(key);
+    if(fmtOf(ch) === 'mata' && mm) setWinner(ch, +mm[1], +mm[2], side);
+    else getFight(ch, key).m.w = side;
+  }
+  // esta luta decide o 1º lugar?
+  function isFinalFight(ch, key){
+    const fm = fmtOf(ch);
+    if(fm === 'mata') return key === (ch.data.rodadas.length - 1) + ':0';
+    if(fm === 'dupla') return true;
+    if(fm === 'quatro' || fm === 'seis') return key === 'final';
+    return ch.status === 'finalizada';
+  }
+
+  // ---- HTML ----
+  function podioHTML(ch){
+    const p = computePodio(ch);
+    if(!p.length) return '';
+    const med = ['🥇','🥈','🥉'];
+    return '<h3>Pódio</h3><div class="podio">' + p.map((n, k) =>
+      '<div class="pod pod' + (k+1) + '">' + med[k] + ' <b>' + (k+1) + 'º</b> · ' + esc(n) + '</div>').join('') + '</div>';
+  }
+  function standingsHTML(ch){
+    const gs = groupsOf(ch);
+    if(!gs.length) return '';
+    let h = '<h3>Classificação</h3>';
+    gs.forEach(g => {
+      const t = tallyOf(g.names, ch.data.lutas.filter(f => f.grp === g.id && f.level === 0));
+      const rk = ch.data.rank && ch.data.rank[g.id];
+      const order = (rk && rk.complete) ? rk.order : g.names.slice().sort((x, y) => t[y].w - t[x].w || t[y].f - t[x].f);
+      h += '<div class="b-card">' + (gs.length > 1 ? '<div class="b-badge">' + g.nome + '</div>' : '') +
+        order.map((n, k) => '<div class="b-row"><span>' + (k+1) + 'º ' + esc(n) + '</span><span class="b-badge">' +
+          t[n].w + ' vit · ' + t[n].f + ' fin</span></div>').join('') + '</div>';
+    });
+    return h;
+  }
+  function resultsHTML(ch, interactive){
+    const items = fightList(ch).filter(f => f.m.w);
+    let h = '<h3>Resultados · ' + items.length + (items.length === 1 ? ' luta' : ' lutas') + '</h3>';
+    if(!items.length) return h + '<div class="b-time">Nenhuma luta encerrada ainda.</div>';
+    items.forEach(f => {
+      const m = f.m, win = m[m.w], lose = m[m.w === 'a' ? 'b' : 'a'];
+      const d = m.dur || ch.data.duracao || 0;
+      let t = '';
+      if(m.tr != null) t = '⏱ ' + (d ? 'aos ' + fmt(Math.max(0, d - m.tr)) + ' de ' + fmt(d) : 'restavam ' + fmt(m.tr));
+      h += '<div class="b-card"><div class="b-badge">' + esc(f.fase) + '</div>' +
+        '<div class="b-row win"><span>🏆 ' + esc(win) + '</span><span class="b-badge">' + (m.metodo === 'finalizacao' ? 'Finalização' : 'Pontos') + '</span></div>' +
+        '<div class="b-row"><span>vs ' + esc(lose) + '</span><span class="b-badge">' + (m.pa == null ? '' : m.pa + ' x ' + m.pb) + '</span></div>' +
+        (t ? '<div class="b-time">' + t + '</div>' : '') +
+        (interactive ? '<button class="btn-sec btn-danger" data-act="delres" data-key="' + esc(f.key) + '">🗑 Apagar resultado</button>' : '') +
+        '</div>';
+    });
+    return h;
+  }
+  function cardHTML(ch, f, opts, nxtKey){
+    const m = f.m;
+    const isNext = nxtKey === f.key;
+    const live = opts && opts.ctx && !opts.result && opts.ctx.chaveId === ch.id && ctxKey(opts.ctx) === f.key;
+    const row = side => {
+      const nm = m[side];
+      let cls = 'b-row';
+      if(!nm) cls += ' tbd'; else if(m.w) cls += (m.w === side ? ' win' : ' lose');
+      let sc = '';
+      if(m.w && m.metodo === 'pontos') sc = '<span class="b-badge">' + (side === 'a' ? m.pa : m.pb) + ' pts</span>';
+      if(m.w === side && m.metodo === 'finalizacao') sc = '<span class="b-badge">finalização</span>';
+      return '<div class="' + cls + '"><span>' + (nm ? esc(nm) : '— a definir —') + (m.w === side ? ' ✓' : '') + '</span>' + sc + '</div>';
+    };
+    let h = '<div class="b-card' + (isNext ? ' next' : '') + '">' + row('a') + row('b');
+    if(isNext && !opts) h += '<div class="b-badge">▶ Próxima luta</div>';
+    if(opts){
+      if(live) h += '<button class="btn-main" data-act="back-fight">Em andamento · voltar à luta</button>';
+      else if(m.a && m.b && !m.w) h += '<button class="' + (isNext ? 'btn-main' : 'btn-sec') + '" data-act="start" data-key="' + esc(f.key) + '">▶ Iniciar esta luta</button>';
+    }
+    return h + '</div>';
+  }
+  // HTML de uma chave. opts=null => somente leitura (tela inicial)
+  function detailHTML(ch, opts){
+    const fm = fmtOf(ch), dur = ch.data.duracao, nxtKey = nextFightKey(ch);
+    let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>' + esc(ch.nome) + '</strong></div>';
+    h += '<div class="b-time">' + (ch.status === 'finalizada' ? '✅ Finalizada' : '🟡 Em andamento') + ' · ' + (ch.data.atletas || []).length +
+         ' atletas · ' + FORMATO_TXT[fm] + ' · ⏱ ' + (dur ? fmt(dur) : '—') + ' por luta</div>';
+    if(opts) h += '<div class="b-actions"><button class="btn-sec" data-act="dur">⏱ Tempo da luta</button><button class="btn-sec" data-act="atl">👥 Atletas</button></div>';
+    h += podioHTML(ch);
+    h += resultsHTML(ch, !!opts);
+    if(fm === 'mata'){
+      const rs = ch.data.rodadas, R = rs.length, dead = deadMap(ch);
+      rs.forEach((rd, r) => {
+        let rh = '';
+        rd.forEach((m, i) => {
+          if(dead[r][i]) return;
+          if(m.bye){
+            const nm = m.a || m.b;
+            if(nm) rh += '<div class="b-bye">' + esc(nm) + ' — passa direto</div>';
+            return;
+          }
+          rh += cardHTML(ch, { key: r + ':' + i, m }, opts, nxtKey);
+        });
+        if(rh) h += '<h3>' + faseLabel(R, r) + '</h3>' + rh;
+      });
+      if(ch.data.terceiro) h += '<h3>Disputa de 3º lugar</h3>' + cardHTML(ch, { key: 'terceiro', m: ch.data.terceiro }, opts, nxtKey);
+    } else {
+      h += standingsHTML(ch);
+      let last = null;
+      ch.data.lutas.forEach(m => {
+        if(m.fase !== last){ h += '<h3>' + esc(m.fase) + '</h3>'; last = m.fase; }
+        h += cardHTML(ch, { key: m.key, m }, opts, nxtKey);
+      });
+    }
+    if(opts) h += '<button class="btn-sec btn-danger" data-act="del">Excluir chave</button>';
+    return h;
+  }
+  function chaveListHTML(list){
+    if(!list.length) return '<div class="end-msg" style="text-align:center">Nenhuma chave nesta sala ainda.</div>';
+    const item = c => {
+      const n = (c.data.atletas || []).length;
+      const lutas = fightList(c).filter(f => f.m.w).length;
+      return '<button class="b-list-item" data-act="open" data-id="' + esc(c.id) + '"><span>' + esc(c.nome) +
+        '<small>' + n + ' atletas · ' + lutas + (lutas === 1 ? ' luta decidida' : ' lutas decididas') +
+        (c.campeao ? ' · 🥇 ' + esc(c.campeao) : '') + '</small></span><span>›</span></button>';
+    };
+    const abertas = list.filter(c => c.status !== 'finalizada'), fin = list.filter(c => c.status === 'finalizada');
+    let h = '';
+    if(abertas.length) h += '<h3>🟡 Em andamento (' + abertas.length + ')</h3>' + abertas.map(item).join('');
+    if(fin.length) h += '<h3>✅ Finalizadas (' + fin.length + ')</h3>' + fin.map(item).join('');
+    return h;
+  }
+  function mergeLists(local, remote){
+    const byId = {};
+    local.forEach(c => byId[c.id] = c);
+    (remote || []).forEach(rc => {
+      const lc = byId[rc.id];
+      if(!lc || (rc.updated_at || '') > (lc.updated_at || '')) byId[rc.id] = rc;
+    });
+    return Object.values(byId).sort((a,b)=> (b.created_at||'').localeCompare(a.created_at||''));
   }
 
   // armazenamento local das chaves (+ nuvem quando houver)
@@ -803,6 +1350,33 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     const { data, error } = await cloud.from('chaves').select('*').eq('sala', room);
     if(error){ console.error(error); return null; }
     return data;
+  }
+
+  // =====================================================
+  //  TELA INICIAL: chaves da sala (somente leitura)
+  // =====================================================
+  function startChooser(){
+    const box = el('pubChaves');
+    let list = [], openId = null, typing = null;
+    function render(){
+      const ch = openId && list.find(c => c.id === openId);
+      box.innerHTML = ch ? detailHTML(ch, null) : chaveListHTML(list);
+    }
+    async function load(){
+      room = cleanRoom(el('roomInput').value) || 'tatame1';
+      const mine = room;
+      list = mergeLists(localChaves(), null); render();
+      const remote = await cloudChaves();
+      if(remote && mine === room){ list = mergeLists(list, remote); render(); }
+    }
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'); if(!b) return;
+      if(b.dataset.act === 'open'){ openId = b.dataset.id; render(); }
+      else if(b.dataset.act === 'back'){ openId = null; render(); }
+    });
+    el('roomInput').addEventListener('input', ()=>{ clearTimeout(typing); openId = null; typing = setTimeout(load, 500); });
+    setInterval(()=>{ if(!el('chooser').hidden) load(); }, 10000);
+    load();
   }
 
   // =====================================================
@@ -833,10 +1407,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const res = d.result, ov = el('dResult');
       if(res){
         ov.className = 'd-result ' + (res.lado === 'L' ? 'l' : 'r');
-        el('dResTag').textContent = res.campeao ? '🏆 CAMPEÃO' : 'VENCEDOR';
+        el('dResTag').textContent = res.campeao ? '🏆 CAMPEÃO' : (res.podio ? 'FIM DA CHAVE' : 'VENCEDOR');
         el('dResName').textContent = res.nome || '';
         const met = res.metodo === 'finalizacao' ? 'por Finalização' : 'por Pontos (' + (d.scoreL||0) + ' x ' + (d.scoreR||0) + ')';
         el('dResMet').textContent = met;
+        const medals = ['🥇','🥈','🥉'];
+        el('dResPodio').innerHTML = (res.podio || []).slice(0,3).map((n, k) => '<div>' + medals[k] + ' ' + (k+1) + 'º · ' + esc(n) + '</div>').join('');
         ov.hidden = false;
       } else {
         ov.hidden = true;
@@ -1138,8 +1714,10 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         let h = '<div>Vencedor: <b>' + esc(state.result.nome) + '</b> — ' +
                 (state.result.metodo === 'finalizacao' ? 'Finalização' : 'Pontos') + '</div>';
         if(state.ctx) h += '<button class="btn-sec" id="nextBtn">' +
-                (state.result.campeao ? 'Ver chave (campeão definido) →' : 'Próxima luta da chave →') + '</button>';
+                (state.result.podio ? 'Ver chave (pódio definido) →' : 'Próxima luta da chave →') + '</button>';
+        h += '<button class="btn-sec btn-danger" id="delResBtn">🗑 Apagar este resultado</button>';
         msg.innerHTML = h;
+        el('delResBtn').addEventListener('click', deleteCurrentResult);
         const nb = el('nextBtn');
         if(nb) nb.addEventListener('click', ()=>{ showView('bracket'); openChave(state.ctx.chaveId); });
       } else {
@@ -1158,10 +1736,14 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const m = pickM || 'pontos';
       pauseTimer();
 
-      let ch = null, match = null;
+      let ch = null, match = null, fkey = null;
       if(state.ctx){
         ch = localChaves().find(c => c.id === state.ctx.chaveId) || null;
-        if(ch) match = ch.data.rodadas[state.ctx.r][state.ctx.i];
+        if(ch){
+          fkey = ctxKey(state.ctx);
+          const ff = getFight(ch, fkey);
+          match = ff ? ff.m : null;
+        }
       }
       const nomeL = match ? match.a : (state.nameL || 'Esquerda');
       const nomeR = match ? match.b : (state.nameR || 'Direita');
@@ -1170,11 +1752,14 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const result = { lado: w, metodo: m, nome: vencedor, campeao: false };
 
       if(ch && match && !match.w){
-        match.metodo = m; match.pa = state.scoreL; match.pb = state.scoreR;
+        match.metodo = m; match.pa = state.scoreL; match.pb = state.scoreR; match.dur = state.durationSec;
         match.tr = tr; match.lutaId = state.lutaId;
-        setWinner(ch, state.ctx.r, state.ctx.i, w === 'L' ? 'a' : 'b');
-        if(ch.status === 'finalizada') result.campeao = true;
+        setFightWinner(ch, fkey, w === 'L' ? 'a' : 'b');
+        const orphans = finalizeChave(ch);
+        result.campeao = isFinalFight(ch, fkey) && ch.campeao === vencedor;
+        if(ch.status === 'finalizada') result.podio = (ch.data.podio || []).slice(0, 3);
         saveChave(ch);
+        orphans.forEach(id => dbQueueDelete('lutas', id));
       }
 
       dbQueue('lutas', {
@@ -1213,13 +1798,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     let chaves = [], pane = 'list', curId = null;
 
     function mergeCloud(remote){
-      const byId = {};
-      chaves.forEach(c => byId[c.id] = c);
-      remote.forEach(rc => {
-        const lc = byId[rc.id];
-        if(!lc || (rc.updated_at || '') > (lc.updated_at || '')) byId[rc.id] = rc;
-      });
-      chaves = Object.values(byId);
+      chaves = mergeLists(chaves, remote);
       writeLocalChaves(chaves);
     }
     function sortChaves(){ chaves.sort((a,b)=> (b.created_at||'').localeCompare(a.created_at||'')); }
@@ -1239,7 +1818,173 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       if(remote && view === 'bracket'){ mergeCloud(remote); sortChaves(); renderBracket(); }
     }
 
+    function liveMatch(ch){
+      if(!(state.ctx && !state.result && state.ctx.chaveId === ch.id)) return null;
+      const mm = /^(\d+):(\d+)$/.exec(ctxKey(state.ctx));
+      return mm ? { r: +mm[1], i: +mm[2] } : null;
+    }
+    function refreshChaves(){ chaves = localChaves(); sortChaves(); }
+    function queueDeletes(ids){ (ids || []).forEach(id => dbQueueDelete('lutas', id)); }
+
+    // apagar resultado: avisa tudo o que será desfeito
+    function deleteResult(ch, key){
+      const before = fightList(ch).filter(f => f.m.w);
+      const root = before.find(f => f.key === key);
+      if(!root) return false;
+      const sim = JSON.parse(JSON.stringify(ch));
+      clearResult(sim, key);
+      finalizeChave(sim);
+      const keep = new Set(fightList(sim).filter(f => f.m.w && f.m.lutaId).map(f => f.m.lutaId));
+      const lost = [root].concat(before.filter(f => f !== root && !keep.has(f.m.lutaId)));
+      const desc = f => {
+        const m = f.m;
+        return f.fase + ': ' + m.a + ' x ' + m.b + ' → vencedor ' + m[m.w] + ' (' +
+          (m.metodo === 'finalizacao' ? 'finalização' : 'pontos' + (m.pa != null ? ' ' + m.pa + ' x ' + m.pb : '')) + ')';
+      };
+      let msg = '⚠ APAGAR RESULTADO DE LUTA\n\n' + desc(root) + '\n\nIsto vai:\n' +
+        '• apagar o registro desta luta do banco de dados;\n' +
+        '• deixar a luta pendente de novo, para marcar outro vencedor;\n' +
+        '• refazer a classificação e o que dependia dela.';
+      if(lost.length > 1) msg += '\n\n⚠ Também serão APAGADOS os resultados seguintes, que dependem desta luta:\n' +
+        lost.slice(1).map(f => '• ' + desc(f)).join('\n');
+      if(ch.status === 'finalizada') msg += '\n\n⚠ A chave deixará de estar finalizada e o pódio será refeito.';
+      msg += '\n\nEssa ação não pode ser desfeita. Continuar?';
+      if(!confirm(msg)) return false;
+
+      const ids = lost.map(f => f.m.lutaId).filter(Boolean);
+      clearResult(ch, key);
+      finalizeChave(ch).forEach(id => { if(!ids.includes(id)) ids.push(id); });
+      saveChave(ch);
+      queueDeletes(ids);
+
+      if(state.ctx && state.ctx.chaveId === ch.id){
+        const k = ctxKey(state.ctx);
+        if(k === key){ if(state.result){ state.result = null; persist(); renderEnd(); } }
+        else if(lost.some(f => f.key === k) || !getFight(ch, k)){ resetFight(); persist(); }
+      }
+      return true;
+    }
+    function deleteCurrentResult(){
+      if(!state.result) return;
+      if(state.ctx){
+        const ch = localChaves().find(c => c.id === state.ctx.chaveId);
+        const f = ch && getFight(ch, ctxKey(state.ctx));
+        if(f && f.m.w){
+          if(deleteResult(ch, f.key)) refreshChaves();
+          return;
+        }
+      }
+      const msg = '⚠ APAGAR RESULTADO DE LUTA\n\n' + (state.nameL || 'Esquerda') + ' x ' + (state.nameR || 'Direita') +
+        ' → vencedor ' + state.result.nome + '\n\nIsto vai:\n• apagar o registro desta luta do banco de dados;\n' +
+        '• permitir marcar o vencedor de novo.\n\nEssa ação não pode ser desfeita. Continuar?';
+      if(!confirm(msg)) return;
+      dbQueueDelete('lutas', state.lutaId);
+      state.result = null; persist(); renderEnd();
+    }
+
+    // tela de atletas da chave
+    function renderAtletas(ch){
+      const fm = fmtOf(ch), n = ch.data.atletas.length;
+      let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Atletas · ' + esc(ch.nome) + '</strong></div>';
+      h += '<div class="warn-box">Formato atual: <b>' + FORMATO_TXT[fm] + '</b> (' + n + ' atletas). ' +
+        (fm === 'mata'
+          ? 'Com 7 ou mais atletas a chave segue em mata-mata, mesmo em andamento. Se a quantidade cair para 6 ou menos, o formato muda e só é possível sem resultados registrados.'
+          : 'Mudar a quantidade de atletas muda o formato da chave e refaz os confrontos. Só é possível enquanto não houver resultados registrados.') + '</div>';
+      h += '<div class="a-add"><input type="text" id="aName" placeholder="Nome do novo atleta" maxlength="40"><button class="btn-main" data-act="addatl">+ Adicionar</button></div>';
+      h += '<div class="end-msg" id="aMsg"></div>';
+      if(fm === 'mata'){
+        const live = liveMatch(ch);
+        athletesOf(ch).forEach(a => {
+          const why = removeBlock(ch, a.i, a.s, live);
+          const st = why === 'live' ? 'lutando agora' : why === 'fought' ? 'já lutou (apague o resultado para remover)' : 'ainda não lutou';
+          h += '<div class="a-row"><span>' + esc(a.name) + '<small>' + st + '</small></span>' +
+            (why ? '' : '<button class="btn-sec btn-danger" data-act="rm" data-i="' + a.i + '" data-s="' + a.s + '">Remover</button>') + '</div>';
+        });
+      } else {
+        ch.data.atletas.forEach((nm, k) => {
+          h += '<div class="a-row"><span>' + esc(nm) + '</span><button class="btn-sec btn-danger" data-act="rm" data-i="' + k + '" data-s="x">Remover</button></div>';
+        });
+      }
+      bv.innerHTML = h;
+    }
+    // troca o conjunto de atletas refazendo a chave (formatos fixos / mudança de formato)
+    function rebuildWith(ch, list){
+      if(hasResults(ch)){
+        alert('Esta chave já tem resultados registrados.\n\nO formato muda conforme a quantidade de atletas, então só dá para mudar atletas enquanto não houver resultados. Apague os resultados antes.');
+        return false;
+      }
+      if(state.ctx && !state.result && state.ctx.chaveId === ch.id){
+        alert('Há uma luta desta chave em andamento. Encerre ou descarte antes de mudar os atletas.');
+        return false;
+      }
+      if(!confirm('O formato da chave vai mudar para "' + FORMATO_TXT[fmtFor(list.length)] + '" (' + list.length +
+                  ' atletas) e os confrontos serão refeitos na ordem da lista.\n\nContinuar?')) return false;
+      const nch = buildFor(ch.nome, list, false, ch.data.duracao);
+      ch.data = nch.data; ch.campeao = nch.campeao; ch.status = nch.status;
+      saveChave(ch); refreshChaves();
+      return true;
+    }
+    function addAthlete(ch){
+      const name = el('aName').value.trim(), msg = el('aMsg');
+      if(!name){ msg.textContent = 'Digite o nome do atleta.'; return; }
+      if(ch.data.atletas.some(x => x.toLowerCase() === name.toLowerCase())){ msg.textContent = 'Já existe um atleta com esse nome nesta chave.'; return; }
+      const n = ch.data.atletas.length + 1;
+      if(n > 64){ msg.textContent = 'Máximo de 64 atletas por chave.'; return; }
+      if(fmtOf(ch) !== 'mata' || fmtFor(n) !== 'mata'){
+        if(rebuildWith(ch, ch.data.atletas.concat(name))){ renderAtletas(ch); el('aMsg').textContent = '✓ "' + name + '" adicionado. Chave refeita no formato: ' + FORMATO_TXT[fmtOf(ch)] + '.'; }
+        return;
+      }
+      const work = JSON.parse(JSON.stringify(ch));
+      let live = liveMatch(ch), expanded = false;
+      let slot = findFree(work, live);
+      if(!slot){
+        expandBracket(work); expanded = true;
+        if(live) live = { r: live.r + 1, i: live.i };
+        slot = findFree(work, live);
+      }
+      if(!slot){ msg.textContent = 'Não dá para encaixar: todas as lutas possíveis já foram decididas.'; return; }
+      if(expanded && !confirm('A chave está completa. Para encaixar "' + name + '", será criada uma fase extra no início: ele enfrentará um atleta cuja luta ainda não aconteceu, e o vencedor segue na chave normalmente.\n\nResultados já registrados não mudam. Continuar?')) return;
+      placeAthlete(work, slot, name);
+      const orphans = normalize(work);
+      ch.data = work.data; ch.campeao = work.campeao; ch.status = work.status;
+      if(expanded && state.ctx && state.ctx.chaveId === ch.id){
+        const mm = /^(\d+):(\d+)$/.exec(ctxKey(state.ctx));
+        if(mm){ state.ctx.key = (+mm[1] + 1) + ':' + mm[2]; persist(); }
+      }
+      saveChave(ch); queueDeletes(orphans); refreshChaves();
+      renderAtletas(ch);
+      el('aMsg').textContent = '✓ "' + name + '" adicionado' + (expanded ? ' (com fase extra).' : '.') + ' Veja os confrontos na chave.';
+    }
+    function removeAthlete(ch, i, side){
+      const fm = fmtOf(ch), n = ch.data.atletas.length;
+      const name = side === 'x' ? ch.data.atletas[i] : ch.data.rodadas[0][i][side];
+      if(n <= 2){ alert('A chave precisa de pelo menos 2 atletas. Para desfazer a chave, use "Excluir chave".'); return; }
+      if(fm !== 'mata' || fmtFor(n - 1) !== 'mata'){
+        const k = ch.data.atletas.indexOf(name);
+        const list = ch.data.atletas.filter((_, idx) => idx !== k);
+        if(rebuildWith(ch, list)) renderAtletas(ch);
+        return;
+      }
+      const rs = ch.data.rodadas, m = rs[0][i];
+      const why = removeBlock(ch, i, side, liveMatch(ch));
+      if(why === 'live'){ alert('Esse atleta está lutando agora. Encerre ou descarte a luta antes de remover.'); return; }
+      if(why){ alert('Esse atleta já lutou. Apague o resultado da luta dele antes de removê-lo.'); return; }
+      if(!confirm('Remover "' + name + '" da chave?\n\nSe ele já tinha adversário definido, o adversário avança sem lutar (W.O.).\nResultados já registrados não mudam.')) return;
+      if(m.w) clearUp(ch, 0, i);
+      m[side] = null;
+      const k = ch.data.atletas.indexOf(name);
+      if(k >= 0) ch.data.atletas.splice(k, 1);
+      const orphans = normalize(ch);
+      saveChave(ch); queueDeletes(orphans); refreshChaves();
+      renderAtletas(ch);
+    }
+
     function renderBracket(){
+      if(pane === 'atl'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch) return renderAtletas(ch);
+        pane = 'list';
+      }
       if(pane === 'new') return renderNew();
       if(pane === 'detail'){
         const ch = chaves.find(c => c.id === curId);
@@ -1249,14 +1994,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       renderList();
     }
     function renderList(){
-      let h = '<button class="btn-main" data-act="new">+ Nova chave</button>';
-      if(!chaves.length) h += '<div class="end-msg">Nenhuma chave nesta sala ainda. Crie uma colocando os nomes dos atletas.</div>';
-      chaves.forEach(c => {
-        const n = (c.data.atletas || []).length;
-        h += '<button class="b-list-item" data-act="open" data-id="' + esc(c.id) + '"><span>' + esc(c.nome) +
-          '<small>' + n + ' atletas · ' + (c.campeao ? '🏆 ' + esc(c.campeao) : 'em andamento') + '</small></span><span>›</span></button>';
-      });
-      bv.innerHTML = h;
+      bv.innerHTML = '<button class="btn-main" data-act="new">+ Nova chave</button>' + chaveListHTML(chaves);
     }
     function renderNew(){
       bv.innerHTML =
@@ -1264,50 +2002,36 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         '<div class="b-form">' +
         '<input type="text" id="bName" placeholder="Nome da chave (ex.: Adulto Azul Leve)" maxlength="40">' +
         '<textarea id="bAthletes" placeholder="Um atleta por linha&#10;João Silva&#10;Pedro Souza&#10;Marcos Lima"></textarea>' +
+        '<div class="b-dur"><span>Tempo de cada luta</span><input type="number" id="bMin" min="0" max="99" value="' + Math.floor(state.durationSec/60) + '"> : <input type="number" id="bSec" min="0" max="59" value="' + (state.durationSec%60) + '"></div>' +
+        '<div class="warn-box" style="background:var(--panel-2);border-color:var(--line)"><b>Formato pela quantidade de atletas</b><br>' +
+        '2: luta única · 3: todos contra todos · 4: 2 lutas, final e disputa de 3º · 5: 3 rodadas · 6: 2 grupos de 3 + disputa de 1º, 2º e 3º lugar · 7+: mata-mata. Sempre define 1º, 2º e 3º lugar.</div>' +
         '<label class="chk"><input type="checkbox" id="bShuffle" checked> Sortear os confrontos (desmarque para seguir a ordem digitada)</label>' +
         '<div class="end-msg" id="bMsg"></div>' +
         '<button class="btn-main" data-act="create">Gerar chave</button>' +
         '</div>';
     }
     function renderDetail(ch){
-      const rs = ch.data.rodadas, R = rs.length, nxt = nextMatch(ch);
-      let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>' + esc(ch.nome) + '</strong></div>';
-      if(ch.campeao) h += '<div class="champ">🏆 Campeão: ' + esc(ch.campeao) + '</div>';
-      rs.forEach((rd, r) => {
-        h += '<h3>' + faseLabel(R, r) + '</h3>';
-        rd.forEach((m, i) => {
-          const isNext = nxt && nxt.r === r && nxt.i === i;
-          const live = state.ctx && !state.result && state.ctx.chaveId === ch.id && state.ctx.r === r && state.ctx.i === i;
-          const row = (side) => {
-            const nm = m[side];
-            let cls = 'b-row';
-            if(!nm) cls += ' tbd';
-            else if(m.w) cls += (m.w === side ? ' win' : ' lose');
-            let sc = '';
-            if(m.w && !m.bye && m.metodo === 'pontos') sc = '<span class="b-badge">' + (side === 'a' ? m.pa : m.pb) + ' pts</span>';
-            if(m.w === side && m.metodo === 'finalizacao') sc = '<span class="b-badge">finalização</span>';
-            return '<div class="' + cls + '"><span>' + (nm ? esc(nm) : '— a definir —') + (m.w === side ? ' ✓' : '') + '</span>' + sc + '</div>';
-          };
-          h += '<div class="b-card' + (isNext ? ' next' : '') + '">' + row('a') + row('b');
-          if(m.bye) h += '<div class="b-badge">Passa direto (sem adversário)</div>';
-          else if(live) h += '<button class="btn-main" data-act="back-fight">Em andamento · voltar à luta</button>';
-          else if(m.a && m.b && !m.w) h += '<button class="' + (isNext ? 'btn-main' : 'btn-sec') + '" data-act="start" data-r="' + r + '" data-i="' + i + '">▶ Iniciar esta luta</button>';
-          h += '</div>';
-        });
-      });
-      h += '<button class="btn-sec btn-danger" data-act="del">Excluir chave</button>';
-      bv.innerHTML = h;
+      bv.innerHTML = detailHTML(ch, { ctx: state.ctx, result: state.result });
     }
 
-    function startFight(ch, r, i){
-      const m = ch.data.rodadas[r][i];
-      const same = state.ctx && state.ctx.chaveId === ch.id && state.ctx.r === r && state.ctx.i === i;
+    function startFight(ch, key){
+      const f = getFight(ch, key);
+      if(!f) return;
+      const m = f.m;
+      const same = state.ctx && state.ctx.chaveId === ch.id && ctxKey(state.ctx) === key;
       if(same && !state.result){ showView('fight'); return; }
       if(state.ctx && !state.result && !confirm('Há outra luta de chave em andamento sem resultado. Trocar mesmo?')) return;
       resetFight();
       state.nameL = m.a; state.nameR = m.b;
       nameL.value = m.a; nameR.value = m.b;
-      state.ctx = { chaveId: ch.id, chaveNome: ch.nome, r, i, fase: faseLabel(ch.data.rodadas.length, r) };
+      if(ch.data.duracao > 0){
+        state.durationSec = ch.data.duracao;
+        editMin.value = Math.floor(state.durationSec / 60);
+        editSec.value = state.durationSec % 60;
+        remaining = state.durationSec;
+        renderClock();
+      }
+      state.ctx = { chaveId: ch.id, chaveNome: ch.nome, key, fase: f.fase };
       renderCtx(); renderEnd();
       persist();
       showView('fight');
@@ -1317,7 +2041,18 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const b = e.target.closest('[data-act]'); if(!b) return;
       const act = b.dataset.act;
       if(act === 'new'){ pane = 'new'; renderBracket(); }
-      else if(act === 'back'){ pane = pane === 'detail' || pane === 'new' ? 'list' : pane; curId = null; renderBracket(); }
+      else if(act === 'back'){
+        if(pane === 'atl') pane = 'detail';
+        else { pane = 'list'; curId = null; }
+        renderBracket();
+      }
+      else if(act === 'atl'){ pane = 'atl'; renderBracket(); }
+      else if(act === 'addatl'){ const ch = chaves.find(c => c.id === curId); if(ch) addAthlete(ch); }
+      else if(act === 'rm'){ const ch = chaves.find(c => c.id === curId); if(ch) removeAthlete(ch, parseInt(b.dataset.i,10), b.dataset.s); }
+      else if(act === 'delres'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch && deleteResult(ch, b.dataset.key)){ refreshChaves(); renderBracket(); }
+      }
       else if(act === 'open'){ curId = b.dataset.id; pane = 'detail'; renderBracket(); }
       else if(act === 'back-fight'){ showView('fight'); }
       else if(act === 'create'){
@@ -1325,14 +2060,29 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         const atletas = el('bAthletes').value.split('\n').map(s => s.trim()).filter(Boolean);
         if(atletas.length < 2){ el('bMsg').textContent = 'Coloque pelo menos 2 atletas.'; return; }
         if(atletas.length > 64){ el('bMsg').textContent = 'Máximo de 64 atletas por chave.'; return; }
-        const ch = buildBracket(nome, atletas, el('bShuffle').checked);
+        const dur = (parseInt(el('bMin').value,10)||0)*60 + Math.min(59, parseInt(el('bSec').value,10)||0);
+        if(dur <= 0){ el('bMsg').textContent = 'Defina o tempo de cada luta.'; return; }
+        const dup = firstDuplicate(atletas);
+        if(dup){ el('bMsg').textContent = 'Nome repetido: "' + dup + '". Cada atleta precisa de um nome diferente (ex.: acrescente o sobrenome).'; return; }
+        const ch = buildFor(nome, atletas, el('bShuffle').checked, dur);
         saveChave(ch);
         chaves = localChaves(); sortChaves();
         curId = ch.id; pane = 'detail'; renderBracket();
       }
+      else if(act === 'dur'){
+        const ch = chaves.find(c => c.id === curId); if(!ch) return;
+        const v = prompt('Tempo de cada luta (minutos ou min:seg, ex.: 5 ou 4:30)', fmt(ch.data.duracao || state.durationSec));
+        if(v == null) return;
+        const mm = v.trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/);
+        if(!mm){ alert('Formato inválido. Use 5 ou 4:30.'); return; }
+        const d = parseInt(mm[1],10)*60 + (mm[2] ? Math.min(59, parseInt(mm[2],10)) : 0);
+        if(d <= 0){ alert('O tempo precisa ser maior que zero.'); return; }
+        ch.data.duracao = d;
+        saveChave(ch); chaves = localChaves(); sortChaves(); renderBracket();
+      }
       else if(act === 'start'){
         const ch = chaves.find(c => c.id === curId);
-        if(ch) startFight(ch, parseInt(b.dataset.r,10), parseInt(b.dataset.i,10));
+        if(ch) startFight(ch, b.dataset.key);
       }
       else if(act === 'del'){
         const ch = chaves.find(c => c.id === curId); if(!ch) return;

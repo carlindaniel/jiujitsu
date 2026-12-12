@@ -484,17 +484,20 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <div class="end-msg" id="pwMsg" hidden></div>
   </div>
   <div class="gate" id="roleBox" hidden style="max-width:420px">
-    <p>Escolha a sala (árbitro e monitor) e veja quem está conectado</p>
-    <input type="hidden" id="roomInput">
-    <div class="room-cards" id="roomCards"></div>
-    <div class="mode-btns">
-      <button id="pickControl">🥋 Arbitrar</button>
-      <button id="pickDisplay">🖥 Monitor</button>
-      <button id="pickManager">🛠 Gestor<small>Todas as salas, sem escolher sala</small></button>
+    <div class="gate" id="stepRole" style="max-width:320px">
+      <p>Escolha a sua função</p>
+      <div class="mode-btns">
+        <button id="pickControl">🥋 Arbitrar</button>
+        <button id="pickDisplay">🖥 Monitor</button>
+        <button id="pickManager">🛠 Gestor</button>
+      </div>
     </div>
-    <div class="slot-info" id="slotInfo">Cada sala aceita 1 árbitro e 1 monitor.</div>
-    <div class="b-pub-title">🏆 Chaves da sala escolhida</div>
-    <div class="bview b-pub" id="pubChaves"></div>
+    <div class="gate" id="stepRoom" hidden style="max-width:420px">
+      <p id="roomTitle">Escolha o tatame</p>
+      <div class="room-cards" id="roomCards"></div>
+      <div class="slot-info">Cada tatame aceita 1 árbitro e 1 monitor.</div>
+      <button class="btn-sec" id="roomBack" style="width:220px">← Voltar</button>
+    </div>
   </div>
 </div>
 
@@ -838,15 +841,13 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     lsSet(LS.mode, '');
     location.href = location.pathname + '?sala=' + room;
   }));
-  function choose(mode){
+  function choose(mode, sala){
     if(mode === 'gestor'){ lsSet(LS.mode, mode); location.href = location.pathname + '?modo=gestor'; return; }
-    room = salaOk(el('roomInput').value) ? el('roomInput').value : SALAS[0];
+    room = salaOk(sala) ? sala : SALAS[0];
     lsSet(LS.room, room); lsSet(LS.mode, mode);
     location.href = location.pathname + '?modo=' + mode + '&sala=' + room;
   }
-  el('pickControl').addEventListener('click', ()=>choose('arbitro'));
-  el('pickDisplay').addEventListener('click', ()=>choose('monitor'));
-  el('pickManager').addEventListener('click', ()=>choose('gestor'));
+  // Arbitrar e Monitor pedem o tatame (passo seguinte); o Gestor entra direto. Tratado em startChooser.
 
   // "?sala=xxx" sem "modo" abre direto a tela inicial (voltar do app)
   const wantChooser = params.has('sala') && !params.get('modo');
@@ -875,7 +876,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const lm = el('lockMsg'); lm.hidden = false; lm.textContent = '🔑 Digite a senha para entrar.';
     }
     if(!salaOk(room)) room = SALAS[0];
-    el('roomInput').value = room;
     showOnly('chooser');
     setConn('warn', '');
     startChooser(open);
@@ -1500,16 +1500,16 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   //  TELA INICIAL: chaves da sala (somente leitura)
   // =====================================================
   function startChooser(open){
-    const box = el('pubChaves');
-    let list = [], openId = null, status = {};
+    let status = {}, pending = null;
+    const ROLE_TXT = { arbitro: ['🥋 Arbitrar', 'controle', 'árbitro'], monitor: ['🖥 Monitor', 'placar', 'monitor'] };
     function applyGate(v){
       open = v;
       el('gate').hidden = v;
       el('roleBox').hidden = !v;
     }
-    function render(){
-      const ch = openId && list.find(c => c.id === openId);
-      box.innerHTML = ch ? detailHTML(ch, null) : chaveListHTML(list);
+    function step(which){
+      el('stepRole').hidden = which !== 'role';
+      el('stepRoom').hidden = which !== 'room';
     }
     function who(st){
       if(!st) return cloud ? '…' : '';
@@ -1519,14 +1519,14 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       return p.length ? '🟢 ' + p.join(' · ') : '⚪ ninguém conectado';
     }
     function renderRooms(){
-      el('roomCards').innerHTML = SALAS.map(x =>
-        '<button class="room-card' + (x === room ? ' sel' : '') + '" data-sala="' + x + '">' + esc(x) +
-        '<small>' + who(status[x]) + '</small></button>').join('');
-      const st = status[room] || {};
-      el('pickControl').disabled = !!st.controle;
-      el('pickDisplay').disabled = !!st.placar;
-      el('pickControl').innerHTML = '🥋 Arbitrar' + (st.controle ? '<small>já há um árbitro conectado nesta sala</small>' : '<small>Sala ' + esc(room) + '</small>');
-      el('pickDisplay').innerHTML = '🖥 Monitor' + (st.placar ? '<small>já há um monitor conectado nesta sala</small>' : '<small>Sala ' + esc(room) + '</small>');
+      if(!pending) return;
+      const key = ROLE_TXT[pending][1];
+      el('roomTitle').textContent = 'Tatame para ' + ROLE_TXT[pending][0].replace(/^\S+\s/, '').toLowerCase() + ' — veja quem está conectado';
+      el('roomCards').innerHTML = SALAS.map(x => {
+        const st = status[x] || {};
+        return '<button class="room-card" data-sala="' + x + '"' + (st[key] ? ' disabled' : '') + '>' + esc(x) +
+          '<small>' + who(status[x]) + (st[key] ? ' · ' + ROLE_TXT[pending][2] + ' já conectado' : '') + '</small></button>';
+      }).join('');
     }
     async function loadStatus(){
       if(!cloud || !open) return;
@@ -1538,23 +1538,13 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       });
       renderRooms();
     }
-    async function loadChaves(){
-      const mine = room;
-      list = mergeLists(localChaves(), null); render();
-      const remote = await cloudChaves();
-      if(remote && mine === room){ list = mergeLists(list, remote); render(); }
-    }
-    function pick(x){
-      room = x; el('roomInput').value = x; openId = null;
-      renderRooms(); loadChaves();
-    }
+    function askRoom(role){ pending = role; step('room'); renderRooms(); loadStatus(); }
+    el('pickControl').addEventListener('click', ()=> askRoom('arbitro'));
+    el('pickDisplay').addEventListener('click', ()=> askRoom('monitor'));
+    el('pickManager').addEventListener('click', ()=> choose('gestor'));
+    el('roomBack').addEventListener('click', ()=>{ pending = null; step('role'); });
     el('roomCards').addEventListener('click', e => {
-      const b = e.target.closest('[data-sala]'); if(b) pick(b.dataset.sala);
-    });
-    box.addEventListener('click', e => {
-      const b = e.target.closest('[data-act]'); if(!b) return;
-      if(b.dataset.act === 'open'){ openId = b.dataset.id; render(); }
-      else if(b.dataset.act === 'back'){ openId = null; render(); }
+      const b = e.target.closest('[data-sala]'); if(b && !b.disabled && pending) choose(pending, b.dataset.sala);
     });
     async function entrar(){
       const v = el('pwInput').value;
@@ -1563,8 +1553,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       if(r.ok){
         lsSet(LS.senha, v); lsSet(LS.liberado, '1');
         m.hidden = true; el('lockMsg').hidden = true;
-        // se veio de um link direto (?modo=...), segue para a função pedida
-        if(mode) location.reload(); else { applyGate(true); renderRooms(); loadStatus(); loadChaves(); }
+        if(mode) location.reload(); else applyGate(true);     // link direto (?modo=...) segue para a função pedida
       } else {
         m.hidden = false;
         m.textContent = r.erro ? 'Não foi possível validar a senha (sem conexão ou SQL da senha não aplicado).' : 'Senha incorreta.';
@@ -1572,10 +1561,9 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     }
     el('pwBtn').addEventListener('click', entrar);
     el('pwInput').addEventListener('keydown', e => { if(e.key === 'Enter') entrar(); });
-    setInterval(()=>{ if(!el('chooser').hidden) loadStatus(); }, 8000);
+    setInterval(()=>{ if(!el('chooser').hidden && pending) loadStatus(); }, 8000);
     applyGate(open);
-    renderRooms();
-    if(open){ loadStatus(); loadChaves(); }
+    step('role');
   }
 
   // =====================================================

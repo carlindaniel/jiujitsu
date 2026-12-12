@@ -437,6 +437,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
 .b-pub{width:100%;max-width:520px;text-align:left;flex:none;}
 .b-pub-title{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.5px;text-transform:uppercase;text-align:center;margin-top:8px;}
+.dur-pick{display:flex;flex-direction:column;gap:10px;align-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;padding:12px;}
+.dur-pick .dur-title{font-size:13px;color:var(--muted);}
+.dur-clock{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:48px;font-weight:800;letter-spacing:2px;color:var(--gold);line-height:1;}
+.dur-chips{display:flex;gap:8px;width:100%;}
+.dur-chip{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:10px;padding:10px 4px;font-size:14px;font-weight:700;}
+.dur-chip.on{background:var(--gold);color:#141200;border-color:var(--gold);}
 .b-dur{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
 .b-dur input{width:64px;background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 4px;text-align:center;font-size:15px;font-weight:700;}
 .b-time{font-size:12px;color:var(--muted);}
@@ -1407,8 +1413,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>' + esc(ch.nome) + '</strong></div>';
     h += '<div class="b-time">' + (ch.status === 'finalizada' ? '✅ Finalizada' : '🟡 Em andamento') + ' · ' + (ch.data.atletas || []).length +
          ' atletas · ' + FORMATO_TXT[fm] + ' · ⏱ ' + (dur ? fmt(dur) : '—') + ' por luta' +
-         (opts && opts.manage ? ' · sala ' + esc(ch.sala) : '') + '</div>';
-    if(opts && opts.manage) h += '<div class="b-actions"><button class="btn-sec" data-act="rename">✏️ Nome</button><button class="btn-sec" data-act="moveroom">🏷 Sala</button><button class="btn-sec" data-act="dur">⏱ Tempo da luta</button><button class="btn-sec" data-act="atl">👥 Atletas</button></div>';
+         '</div>';
+    if(opts && opts.manage) h += '<div class="b-actions"><button class="btn-sec" data-act="rename">✏️ Nome</button><button class="btn-sec" data-act="dur">⏱ Tempo da luta</button><button class="btn-sec" data-act="atl">👥 Atletas</button></div>';
     h += podioHTML(ch);
     h += resultsHTML(ch, !!opts);
     if(fm === 'mata'){
@@ -1439,14 +1445,24 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     if(opts) h += '<button class="btn-sec" data-act="back">← Voltar às chaves</button>';
     return h;
   }
-  function chaveListHTML(list, showSala){
+  // seletor de tempo da luta: 2, 3 ou 5 min, ou outro valor (min:seg)
+  const DUR_PRESETS = [120, 180, 300];
+  function durPickerHTML(sec){
+    const custom = !DUR_PRESETS.includes(sec);
+    return '<div class="dur-pick"><span class="dur-title">⏱ Tempo de cada luta</span>' +
+      '<div class="dur-clock" id="durClock">' + fmt(sec) + '</div>' +
+      '<div class="dur-chips">' + DUR_PRESETS.map(v => '<button type="button" class="dur-chip' + (v === sec ? ' on' : '') + '" data-dur="' + v + '">' + (v/60) + ' min</button>').join('') +
+      '<button type="button" class="dur-chip' + (custom ? ' on' : '') + '" data-dur="custom">Outro</button></div>' +
+      '<div class="b-dur" id="durCustom"' + (custom ? '' : ' hidden') + '><input type="number" id="bMin" min="0" max="99" value="' + Math.floor(sec/60) + '"> min : <input type="number" id="bSec" min="0" max="59" value="' + (sec%60) + '"> seg</div></div>';
+  }
+  function chaveListHTML(list){
     if(!list.length) return '<div class="end-msg" style="text-align:center">Nenhuma chave nesta sala ainda.</div>';
     const item = c => {
       const n = (c.data.atletas || []).length;
       const lutas = fightList(c).filter(f => f.m.w).length;
       return '<button class="b-list-item" data-act="open" data-id="' + esc(c.id) + '"><span>' + esc(c.nome) +
         '<small>' + n + ' atletas · ' + lutas + (lutas === 1 ? ' luta decidida' : ' lutas decididas') +
-        (c.campeao ? ' · 🥇 ' + esc(c.campeao) : '') + (showSala ? ' · sala ' + esc(c.sala) : '') + '</small></span><span>›</span></button>';
+        (c.campeao ? ' · 🥇 ' + esc(c.campeao) : '') + '</small></span><span>›</span></button>';
     };
     const abertas = list.filter(c => c.status !== 'finalizada'), fin = list.filter(c => c.status === 'finalizada');
     let h = '';
@@ -2006,7 +2022,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     //  Tela de chaves
     // =====================================================
     const bv = el('bracketView');
-    let chaves = [], pane = 'list', curId = null, editKey = null, salaSel = (role === 'arbitro' ? room : '');
+    let chaves = [], pane = 'list', curId = null, editKey = null;
 
     function mergeCloud(remote){
       chaves = mergeLists(chaves, remote);
@@ -2300,7 +2316,20 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       pane = 'detail'; renderBracket();
     }
 
+    function renderDur(ch){
+      bv.innerHTML = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Tempo da luta · ' + esc(ch.nome) + '</strong></div>' +
+        '<div class="b-form">' + durPickerHTML(ch.data.duracao || state.durationSec || 300) +
+        '<div class="end-msg">Vale para as próximas lutas desta chave.</div>' +
+        '<button class="btn-main" data-act="savedur">Salvar tempo</button>' +
+        '<button class="btn-sec" data-act="back">← Cancelar e voltar</button></div>';
+    }
+    function readDur(){ return (parseInt(el('bMin').value,10)||0)*60 + Math.min(59, parseInt(el('bSec').value,10)||0); }
     function renderBracket(){
+      if(pane === 'dur'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch) return renderDur(ch);
+        pane = 'list';
+      }
       if(pane === 'edit'){
         const ch = chaves.find(c => c.id === curId);
         if(ch) return renderEdit(ch);
@@ -2320,14 +2349,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       renderList();
     }
     function renderList(){
-      // árbitro abre filtrado na própria sala (pode trocar para "todas"); gestor abre em todas
-      const salas = [...new Set(chaves.map(c => c.sala).concat(role === 'arbitro' ? [room] : []))].sort();
-      if(salaSel && !salas.includes(salaSel)) salaSel = '';
-      const vis = salaSel ? chaves.filter(c => c.sala === salaSel) : chaves;
       bv.innerHTML = '<button class="btn-main" data-act="new">+ Nova chave</button>' +
-        (salas.length > 1 ? '<div class="b-form"><label class="fld">Filtrar por sala<select id="salaFilter"><option value="">Todas as salas (' + chaves.length + ')</option>' +
-          salas.map(x => '<option value="' + esc(x) + '"' + (x === salaSel ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select></label></div>' : '') +
-        chaveListHTML(vis, true) +
+        chaveListHTML(chaves) +
         (role === 'gestor' ? '<button class="btn-sec" data-act="home">← Início</button>' : '<button class="btn-sec" data-act="tofight">← Voltar à luta</button>');
     }
     function renderNew(){
@@ -2335,9 +2358,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Nova chave</strong></div>' +
         '<div class="b-form">' +
         '<input type="text" id="bName" placeholder="Nome da chave (ex.: Adulto Azul Leve)" maxlength="40">' +
-        '<label class="fld">Sala onde será arbitrada<select id="bSala">' + SALAS.map(x => '<option value="' + x + '"' + (x === (salaSel || lsGet(LS.room)) ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
         '<textarea id="bAthletes" placeholder="Um atleta por linha&#10;João Silva&#10;Pedro Souza&#10;Marcos Lima"></textarea>' +
-        '<div class="b-dur"><span>Tempo de cada luta</span><input type="number" id="bMin" min="0" max="99" value="' + Math.floor(state.durationSec/60) + '"> : <input type="number" id="bSec" min="0" max="59" value="' + (state.durationSec%60) + '"></div>' +
+        durPickerHTML(state.durationSec > 0 ? state.durationSec : 300) +
         '<div class="warn-box" style="background:var(--panel-2);border-color:var(--line)"><b>Formato pela quantidade de atletas</b><br>' +
         '2: luta única · 3: todos contra todos · 4: 2 lutas, final e disputa de 3º · 5: 3 rodadas · 6: 2 grupos de 3 + disputa de 1º, 2º e 3º lugar · 7+: mata-mata. Sempre define 1º, 2º e 3º lugar.</div>' +
         '<label class="chk"><input type="checkbox" id="bShuffle" checked> Sortear os confrontos (desmarque para seguir a ordem digitada)</label>' +
@@ -2380,16 +2402,24 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       showView('fight');
     }
 
-    bv.addEventListener('change', e => { if(e.target.id === 'salaFilter'){ salaSel = e.target.value; renderBracket(); } });
+    bv.addEventListener('click', e => {
+      const c = e.target.closest('.dur-chip'); if(!c) return;
+      bv.querySelectorAll('.dur-chip').forEach(x => x.classList.toggle('on', x === c));
+      const custom = c.dataset.dur === 'custom';
+      el('durCustom').hidden = !custom;
+      if(!custom){ const v = parseInt(c.dataset.dur,10); el('bMin').value = Math.floor(v/60); el('bSec').value = v % 60; }
+      el('durClock').textContent = fmt(readDur());
+    });
+    bv.addEventListener('input', e => { if(e.target.id === 'bMin' || e.target.id === 'bSec') el('durClock').textContent = fmt(readDur()); });
     bv.addEventListener('click', async (e)=>{
       const b = e.target.closest('[data-act]'); if(!b) return;
       const act = b.dataset.act;
-      if(!MANAGE && ['new','create','rename','moveroom','dur','atl','addatl','rm','del'].includes(act)) return;
+      if(!MANAGE && ['new','create','rename','dur','savedur','atl','addatl','rm','del'].includes(act)) return;
       if(act === 'tofight'){ showView('fight'); return; }
       if(act === 'home'){ lsSet(LS.mode, ''); location.href = location.pathname; return; }
       if(act === 'new'){ pane = 'new'; renderBracket(); }
       else if(act === 'back'){
-        if(pane === 'atl' || pane === 'edit') pane = 'detail';
+        if(pane === 'atl' || pane === 'edit' || pane === 'dur') pane = 'detail';
         else { pane = 'list'; curId = null; }
         renderBracket();
       }
@@ -2403,18 +2433,6 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         ch.nome = nome;
         saveChave(ch);
         if(state.ctx && state.ctx.chaveId === ch.id){ state.ctx.chaveNome = nome; renderCtx(); persist(); }   // placar do notebook também
-        chaves = localChaves(); sortChaves(); renderBracket();
-      }
-      else if(act === 'moveroom'){
-        const ch = chaves.find(c => c.id === curId); if(!ch) return;
-        const v = prompt('Sala desta chave (' + SALAS.join(' ou ') + '):', ch.sala);
-        if(v == null) return;
-        const nova = cleanRoom(v);
-        if(!salaOk(nova)){ alert('Sala inválida. Use: ' + SALAS.join(' ou ') + '.'); return; }
-        if(nova === ch.sala) return;
-        ch.sala = nova;
-        saveChave(ch);
-        fightList(ch).filter(f => f.m.w && f.m.lutaId).forEach(f => dbQueueMerge('lutas', lutaRow(ch, f)));   // lutas já registradas acompanham a chave
         chaves = localChaves(); sortChaves(); renderBracket();
       }
       else if(act === 'atl'){ pane = 'atl'; renderBracket(); }
@@ -2435,25 +2453,21 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         if(atletas.length > 64){ el('bMsg').textContent = 'Máximo de 64 atletas por chave.'; return; }
         const dur = (parseInt(el('bMin').value,10)||0)*60 + Math.min(59, parseInt(el('bSec').value,10)||0);
         if(dur <= 0){ el('bMsg').textContent = 'Defina o tempo de cada luta.'; return; }
-        const sala = el('bSala').value;
         const dup = firstDuplicate(atletas);
         if(dup){ el('bMsg').textContent = 'Nome repetido: "' + dup + '". Cada atleta precisa de um nome diferente (ex.: acrescente o sobrenome).'; return; }
         const ch = buildFor(nome, atletas, el('bShuffle').checked, dur);
-        ch.sala = sala;
+        ch.sala = salaOk(lsGet(LS.room)) ? lsGet(LS.room) : SALAS[0];   // campo interno do banco; não influencia quem vê a chave
         saveChave(ch);
         chaves = localChaves(); sortChaves();
         curId = ch.id; pane = 'detail'; renderBracket();
       }
-      else if(act === 'dur'){
+      else if(act === 'dur'){ pane = 'dur'; renderBracket(); }
+      else if(act === 'savedur'){
         const ch = chaves.find(c => c.id === curId); if(!ch) return;
-        const v = prompt('Tempo de cada luta (minutos ou min:seg, ex.: 5 ou 4:30)', fmt(ch.data.duracao || state.durationSec));
-        if(v == null) return;
-        const mm = v.trim().match(/^(\d{1,2})(?::(\d{1,2}))?$/);
-        if(!mm){ alert('Formato inválido. Use 5 ou 4:30.'); return; }
-        const d = parseInt(mm[1],10)*60 + (mm[2] ? Math.min(59, parseInt(mm[2],10)) : 0);
+        const d = readDur();
         if(d <= 0){ alert('O tempo precisa ser maior que zero.'); return; }
         ch.data.duracao = d;
-        saveChave(ch); chaves = localChaves(); sortChaves(); renderBracket();
+        saveChave(ch); chaves = localChaves(); sortChaves(); pane = 'detail'; renderBracket();
       }
       else if(act === 'start'){
         const ch = chaves.find(c => c.id === curId);

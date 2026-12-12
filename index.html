@@ -324,14 +324,162 @@ header h1{
 .btn-clear{background:var(--panel-2);border:1px solid var(--line);color:var(--danger);}
 
 input[type=file]{display:none;}
+
+/* ---- Modo / conexão ---- */
+.conn{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:600;}
+.conn::before{content:"";width:8px;height:8px;border-radius:50%;background:#888;}
+.conn.ok::before{background:#2fb36a;}
+.conn.warn::before{background:var(--gold);}
+.conn.err::before{background:var(--danger);}
+header .left{display:flex;flex-direction:column;gap:3px;}
+.hdr-btns{display:flex;gap:6px;}
+[hidden]{display:none !important;}
+
+.chooser{
+  min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;padding:24px;text-align:center;
+}
+.chooser h2{margin:0;font-size:22px;}
+.chooser p{margin:0;color:var(--muted);font-size:14px;}
+.chooser label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:6px;align-items:center;}
+.chooser input{
+  background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;
+  padding:10px 12px;font-size:16px;text-align:center;width:220px;
+}
+.mode-btns{display:flex;flex-direction:column;gap:12px;width:100%;max-width:320px;}
+.mode-btns button{
+  border:1px solid var(--line);background:var(--panel);color:var(--text);
+  border-radius:16px;padding:20px 16px;font-size:18px;font-weight:700;
+}
+.mode-btns button small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;}
+.mode-btns button:active{transform:scale(.97);}
+
+/* ---- Placar (notebook) ---- */
+.display{
+  position:fixed;inset:0;background:#000;color:#fff;
+  display:grid;grid-template-columns:1fr minmax(260px,32%) 1fr;
+}
+.d-side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:2vh 1vw;min-width:0;}
+.d-side.l{background:linear-gradient(160deg,#c0281f,#6d1410);}
+.d-side.r{background:linear-gradient(200deg,#2a62d0,#12306e);}
+.d-name{font-size:clamp(20px,4.2vw,72px);font-weight:800;text-align:center;line-height:1.05;word-break:break-word;text-transform:uppercase;}
+.d-score{font-size:clamp(80px,26vw,520px);font-weight:900;line-height:.9;font-variant-numeric:tabular-nums;}
+.d-center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;padding:2vh 1vw;background:#0b0d10;min-width:0;}
+.d-round{font-size:clamp(16px,2.4vw,40px);color:#8a919c;font-weight:700;letter-spacing:2px;text-transform:uppercase;}
+.d-clock{font-size:clamp(48px,9vw,180px);font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1;}
+.d-clock.warn{color:#ff4a4a;}
+.d-photo{width:100%;flex:0 1 auto;max-height:42vh;object-fit:cover;border-radius:14px;}
+.d-tools{position:fixed;bottom:8px;right:8px;display:flex;gap:6px;align-items:center;opacity:.35;transition:opacity .2s;z-index:5;}
+.d-tools:hover{opacity:1;}
+.d-tools button{background:rgba(255,255,255,.12);border:none;color:#fff;border-radius:8px;padding:6px 10px;font-size:12px;}
+.d-tools .conn{color:#ccc;}
+@media (max-aspect-ratio:1/1){
+  .display{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;}
+  .d-center{grid-column:1/3;grid-row:1;}
+  .d-photo{max-height:22vh;}
+  .d-score{font-size:clamp(70px,32vw,400px);}
+}
+
+/* ---- Encerrar luta ---- */
+.endbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;}
+.endbox h2{margin:0;font-size:13px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.seg button{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:12px;padding:13px 6px;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.seg button.on{background:var(--gold);color:#141200;border-color:var(--gold);}
+.seg.win button#wL.on{background:var(--red);color:#fff;border-color:var(--red);}
+.seg.win button#wR.on{background:var(--blue);color:#fff;border-color:var(--blue);}
+.btn-main{border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:800;background:var(--gold);color:#141200;}
+.btn-main:disabled{opacity:.55;}
+.btn-sec{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;}
+.btn-danger{color:var(--danger);}
+.end-msg{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:8px;}
+.end-msg b{color:var(--text);}
+.fview{display:flex;flex-direction:column;gap:10px;flex:1;}
+.ctx{font-size:12px;font-weight:700;color:var(--gold);padding:0 4px;}
+
+/* ---- Chaves ---- */
+.bview{display:flex;flex-direction:column;gap:10px;flex:1;}
+.bview h3{margin:10px 4px 0;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.b-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;}
+.b-card.next{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);}
+.b-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;}
+.b-row.win{font-weight:800;}
+.b-row.lose{color:var(--muted);text-decoration:line-through;}
+.b-row.tbd{color:var(--muted);font-style:italic;}
+.b-badge{font-size:11px;color:var(--muted);}
+.b-head{display:flex;align-items:center;gap:10px;}
+.b-head strong{font-size:17px;}
+.champ{background:linear-gradient(135deg,#e0b02f,#b8860b);color:#141200;font-weight:800;border-radius:14px;padding:14px;text-align:center;font-size:17px;}
+.b-form{display:flex;flex-direction:column;gap:10px;}
+.b-form input[type=text],.b-form textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font-size:15px;width:100%;font-family:inherit;}
+.b-form textarea{min-height:160px;resize:vertical;}
+.b-form label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);}
+.b-list-item{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:14px;font-size:15px;font-weight:700;}
+.b-list-item small{display:block;color:var(--muted);font-weight:500;margin-top:3px;}
+
+/* ---- Resultado no placar ---- */
+.d-result{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;text-align:center;padding:4vw;}
+.d-result.l{background:linear-gradient(160deg,#c0281f,#4d0d0a);}
+.d-result.r{background:linear-gradient(200deg,#2a62d0,#0c1f4a);}
+.d-res-tag{font-size:clamp(20px,4vw,64px);font-weight:800;letter-spacing:4px;opacity:.9;}
+.d-res-name{font-size:clamp(40px,10vw,200px);font-weight:900;line-height:1;text-transform:uppercase;word-break:break-word;}
+.d-res-met{font-size:clamp(20px,4vw,70px);font-weight:700;opacity:.95;}
 </style>
 </head>
 <body>
-<div class="app">
+
+<div class="chooser" id="chooser" hidden>
+  <h2>🥊 Placar de Luta</h2>
+  <p>Onde você está usando este aparelho?</p>
+  <label>Código da sala (igual nos dois aparelhos)
+    <input id="roomInput" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false">
+  </label>
+  <div class="mode-btns">
+    <button id="pickControl">📱 Celular<small>Marcar pontos, tempo, nomes e foto</small></button>
+    <button id="pickDisplay">💻 Notebook<small>Só exibir o placar</small></button>
+  </div>
+</div>
+
+<div class="display" id="displayView" hidden>
+  <div class="d-side l">
+    <div class="d-name" id="dNameL">—</div>
+    <div class="d-score" id="dScoreL">0</div>
+  </div>
+  <div class="d-center">
+    <div class="d-round" id="dRound">Round 1</div>
+    <div class="d-clock" id="dClock">03:00</div>
+  </div>
+  <div class="d-side r">
+    <div class="d-name" id="dNameR">—</div>
+    <div class="d-score" id="dScoreR">0</div>
+  </div>
+  <div class="d-result" id="dResult" hidden>
+    <div class="d-res-tag" id="dResTag"></div>
+    <div class="d-res-name" id="dResName"></div>
+    <div class="d-res-met" id="dResMet"></div>
+  </div>
+  <div class="d-tools">
+    <span class="conn" id="connD"></span>
+    <button id="fsBtn">Tela cheia</button>
+    <button class="switch-mode">Trocar modo</button>
+  </div>
+</div>
+
+<div class="app" id="controlView" hidden>
   <header>
-    <h1>SÚMULA · CONTROLE DE LUTA</h1>
-    <button class="reset-btn" id="newFightBtn">Nova luta</button>
+    <div class="left">
+      <h1>SÚMULA DE LUTA</h1>
+      <span class="conn" id="connC"></span>
+    </div>
+    <div class="hdr-btns">
+      <button class="reset-btn" id="viewBtn">Chaves</button>
+      <button class="reset-btn switch-mode">Modo</button>
+      <button class="reset-btn" id="newFightBtn">Nova luta</button>
+    </div>
   </header>
+
+  <div class="fview" id="fightView">
+  <div class="ctx" id="ctxLabel" hidden></div>
 
   <div class="fighter-card">
     <div class="photo-box" id="photoBox">
@@ -419,229 +567,825 @@ input[type=file]{display:none;}
       <button class="btn-clear" id="resetTimerBtn">Zerar</button>
     </div>
   </div>
+
+  <div class="endbox">
+    <h2>Encerrar luta</h2>
+    <div class="seg win">
+      <button id="wL">Esquerda</button>
+      <button id="wR">Direita</button>
+    </div>
+    <div class="seg">
+      <button id="mP">Pontos</button>
+      <button id="mF">Finalização</button>
+    </div>
+    <button class="btn-main" id="confirmEnd">Confirmar vencedor</button>
+    <div class="end-msg" id="endMsg"></div>
+  </div>
+  </div>
+
+  <div class="bview" id="bracketView" hidden></div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
-  const STORAGE_KEY = 'arbitro_luta_state_v1';
+  // =====================================================
+  //  CONFIGURAÇÃO DO SUPABASE  (veja o supabase.sql)
+  //  Project Settings → API → "Project URL" e "anon/publishable key"
+  // =====================================================
+  const SUPABASE_URL = 'https://ixrwnrwdsasuerjwidgj.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_-w3bMUSHDHH_hMLJSLXndw_cNWgiDQi';
 
-  function safeLoad(){
-    try{
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : null;
-    }catch(e){ return null; }
-  }
-  function safeSave(state){
-    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
-  }
-
-  const saved = safeLoad() || {};
-
-  const state = {
-    photo: saved.photo || saved.photoL || null,
-    nameL: saved.nameL || '',
-    nameR: saved.nameR || '',
-    scoreL: typeof saved.scoreL === 'number' ? saved.scoreL : 0,
-    scoreR: typeof saved.scoreR === 'number' ? saved.scoreR : 0,
-    historyL: saved.historyL || [],
-    historyR: saved.historyR || [],
-    round: saved.round || 1,
-    durationSec: typeof saved.durationSec === 'number' ? saved.durationSec : 180
+  const LS = {
+    state:'arbitro_luta_state_v1', mode:'placar_modo', room:'placar_sala',
+    chaves:'placar_chaves_v1', pending:'placar_pendentes_v1'
   };
-
-  function persist(){
-    safeSave({
-      photo: state.photo,
-      nameL: state.nameL, nameR: state.nameR,
-      scoreL: state.scoreL, scoreR: state.scoreR,
-      historyL: state.historyL, historyR: state.historyR,
-      round: state.round, durationSec: state.durationSec
-    });
-  }
-
-  // ---- Elements ----
   const el = id => document.getElementById(id);
-  const nameL = el('nameL'), nameR = el('nameR');
-  const scoreLEl = el('scoreL'), scoreREl = el('scoreR');
-  const clockEl = el('clock');
-  const editMin = el('editMin'), editSec = el('editSec');
-  const roundNum = el('roundNum');
+  const params = new URLSearchParams(location.search);
 
-  // ---- Names ----
-  nameL.value = state.nameL;
-  nameR.value = state.nameR;
-  nameL.addEventListener('input', ()=>{ state.nameL = nameL.value; persist(); });
-  nameR.addEventListener('input', ()=>{ state.nameR = nameR.value; persist(); });
-
-  // ---- Photo ----
-  function renderPhoto(){
-    const box = el('photoBox');
-    const ph = el('ph');
-    let img = box.querySelector('img');
-    if(state.photo){
-      if(!img){
-        img = document.createElement('img');
-        box.insertBefore(img, box.firstChild);
-      }
-      img.src = state.photo;
-      ph.style.display = 'none';
-    } else {
-      if(img) img.remove();
-      ph.style.display = 'flex';
-    }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function cleanRoom(v){ return (v||'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,20); }
+  function uuid(){
+    if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2,10);
   }
-  renderPhoto();
-
-  el('takePhotoBtn').addEventListener('click', ()=>{
-    el('filePhoto').click();
-  });
-
-  el('filePhoto').addEventListener('change', (e)=>{
-    const input = e.target;
-    const file = input.files && input.files[0];
-    if(!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      state.photo = reader.result;
-      renderPhoto();
-      persist();
-      input.value = '';
-    };
-    reader.onerror = () => { input.value = ''; };
-    reader.readAsDataURL(file);
-  });
-
-  // ---- Scoring ----
-  function renderScores(){
-    scoreLEl.textContent = state.scoreL;
-    scoreREl.textContent = state.scoreR;
+  function esc(t){
+    return String(t==null?'':t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
-  renderScores();
-
-  document.querySelectorAll('.pt-btn').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      const side = btn.dataset.side;
-      const val = parseInt(btn.dataset.val, 10);
-      if(side === 'L'){ state.scoreL += val; state.historyL.push(val); }
-      else { state.scoreR += val; state.historyR.push(val); }
-      renderScores();
-      persist();
-    });
-  });
-
-  document.querySelectorAll('.undo-btn').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      const side = btn.dataset.side;
-      if(side === 'L' && state.historyL.length){
-        state.scoreL -= state.historyL.pop();
-      } else if(side === 'R' && state.historyR.length){
-        state.scoreR -= state.historyR.pop();
-      }
-      renderScores();
-      persist();
-    });
-  });
-
-  el('newFightBtn').addEventListener('click', ()=>{
-    if(!confirm('Iniciar nova luta? Foto, nomes e pontos serão apagados.')) return;
-    state.photo = null;
-    state.nameL = ''; state.nameR = '';
-    state.scoreL = 0; state.scoreR = 0;
-    state.historyL = []; state.historyR = [];
-    state.round = 1;
-    nameL.value = ''; nameR.value = '';
-    renderPhoto();
-    renderScores();
-    roundNum.textContent = state.round;
-    persist();
-  });
-
-  // ---- Round counter ----
-  roundNum.textContent = state.round;
-  el('roundPlus').addEventListener('click', ()=>{
-    state.round += 1; roundNum.textContent = state.round; persist();
-  });
-  el('roundMinus').addEventListener('click', ()=>{
-    state.round = Math.max(1, state.round - 1); roundNum.textContent = state.round; persist();
-  });
-
-  // ---- Timer ----
-  let remaining = state.durationSec;
-  let running = false;
-  let intervalId = null;
-  let endAt = null;
-
-  editMin.value = Math.floor(state.durationSec / 60);
-  editSec.value = state.durationSec % 60;
-
   function fmt(sec){
     sec = Math.max(0, Math.round(sec));
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    return String(Math.floor(sec/60)).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0');
   }
 
-  function renderClock(){
-    clockEl.textContent = fmt(remaining);
-    clockEl.classList.toggle('warn', remaining <= 10 && remaining > 0);
-    if(remaining <= 0){
-      clockEl.textContent = '00:00';
+  let room = cleanRoom(params.get('sala')) || cleanRoom(lsGet(LS.room)) || 'tatame1';
+
+  // ---------- Supabase ----------
+  const cloud = (SUPABASE_URL && SUPABASE_KEY && window.supabase)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+  function setConn(kind, text){
+    ['connC','connD'].forEach(id=>{
+      const c = el(id); if(!c) return;
+      c.className = 'conn ' + kind;
+      c.textContent = text;
+    });
+  }
+  setConn('warn', cloud ? 'Conectando…' : 'Sem servidor (só neste aparelho)');
+
+  // placar ao vivo (1 linha por sala)
+  async function cloudGet(id){
+    if(!cloud) return null;
+    const { data, error } = await cloud.from('placar').select('data').eq('id', id).maybeSingle();
+    if(error){ setConn('err','Erro de conexão'); return null; }
+    return data ? data.data : null;
+  }
+  async function cloudSet(id, data){
+    if(!cloud) return;
+    const { error } = await cloud.from('placar').upsert({ id, data, updated_at: new Date().toISOString() });
+    if(error){ setConn('err','Erro ao enviar'); console.error(error); }
+    else setConn('ok','Online · sala ' + room);
+  }
+  function cloudListen(onState){
+    if(!cloud) return;
+    cloud.channel('placar-' + room)
+      .on('postgres_changes',
+        { event:'*', schema:'public', table:'placar', filter:'id=eq.' + room },
+        payload => { const r = payload.new; if(r && r.data) onState(r.data, true); })
+      .subscribe(status => {
+        if(status === 'SUBSCRIBED') setConn('ok','Online · sala ' + room);
+        else if(status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') setConn('err','Reconectando…');
+        else if(status === 'CLOSED') setConn('warn','Desconectado');
+      });
+  }
+
+  // fila de envio (lutas e chaves): se a internet cair, reenvia depois
+  function pendingList(){ try{ return JSON.parse(lsGet(LS.pending) || '[]'); }catch(e){ return []; } }
+  let flushing = false;
+  async function flushPending(){
+    if(!cloud || flushing) return;
+    flushing = true;
+    try{
+      let list;
+      while((list = pendingList()).length){
+        const it = list[0];
+        const { error } = await cloud.from(it.table).upsert(it.row);
+        if(error){ setConn('err','Erro ao enviar (vai tentar de novo)'); console.error(error); return; }
+        const cur = pendingList();
+        if(cur.length && JSON.stringify(cur[0]) === JSON.stringify(it)) cur.shift();
+        lsSet(LS.pending, JSON.stringify(cur));
+      }
+      setConn('ok','Online · sala ' + room);
+    } finally { flushing = false; }
+  }
+  function dbQueue(table, row){
+    const list = pendingList().filter(it => !(it.table === table && it.row.id === row.id));
+    list.push({ table, row });
+    lsSet(LS.pending, JSON.stringify(list));
+    flushPending();
+  }
+
+  // ---------- Escolha de modo ----------
+  function showOnly(which){
+    el('chooser').hidden = which !== 'chooser';
+    el('displayView').hidden = which !== 'placar';
+    el('controlView').hidden = which !== 'controle';
+  }
+  document.querySelectorAll('.switch-mode').forEach(b => b.addEventListener('click', ()=>{
+    lsSet(LS.mode, '');
+    location.href = location.pathname;
+  }));
+  function choose(mode){
+    room = cleanRoom(el('roomInput').value) || 'tatame1';
+    lsSet(LS.room, room); lsSet(LS.mode, mode);
+    location.href = location.pathname + '?modo=' + mode + '&sala=' + room;
+  }
+  el('pickControl').addEventListener('click', ()=>choose('controle'));
+  el('pickDisplay').addEventListener('click', ()=>choose('placar'));
+
+  let mode = params.get('modo');
+  if(mode !== 'controle' && mode !== 'placar') mode = lsGet(LS.mode);
+  if(mode === 'controle' || mode === 'placar'){
+    lsSet(LS.mode, mode); lsSet(LS.room, room);
+    showOnly(mode);
+    if(mode === 'controle') startControl(); else startDisplay();
+  } else {
+    el('roomInput').value = room;
+    showOnly('chooser');
+    setConn('warn', '');
+  }
+
+  // =====================================================
+  //  CHAVES (mata-mata)
+  // =====================================================
+  function seedOrder(p){
+    let a = [1];
+    while(a.length < p){ const n = a.length*2; a = a.flatMap(x => [x, n+1-x]); }
+    return a;
+  }
+  function faseLabel(R, r){
+    const rem = R - r;
+    if(rem === 1) return 'Final';
+    if(rem === 2) return 'Semifinal';
+    if(rem === 3) return 'Quartas de final';
+    if(rem === 4) return 'Oitavas de final';
+    return (r+1) + 'ª fase';
+  }
+  // registra o vencedor e já coloca ele na próxima fase
+  function setWinner(ch, r, i, side){
+    const rodadas = ch.data.rodadas;
+    const m = rodadas[r][i];
+    m.w = side;
+    const name = m[side];
+    if(r + 1 < rodadas.length){
+      rodadas[r+1][i >> 1][i % 2 === 0 ? 'a' : 'b'] = name;
+    } else {
+      ch.campeao = name;
+      ch.status = 'finalizada';
     }
   }
-  renderClock();
-
-  function tick(){
-    const now = Date.now();
-    remaining = Math.max(0, (endAt - now) / 1000);
-    renderClock();
-    if(remaining <= 0){
-      stopTimer();
-      if(navigator.vibrate) { try{ navigator.vibrate([200,100,200]); }catch(e){} }
+  function buildBracket(nome, atletas, shuffle){
+    const list = atletas.slice();
+    if(shuffle){
+      for(let i = list.length-1; i > 0; i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
     }
+    const n = list.length;
+    let p = 2; while(p < n) p *= 2;
+    const slots = seedOrder(p).map(seed => seed <= n ? list[seed-1] : null);
+    const r1 = [];
+    for(let i = 0; i < p; i += 2) r1.push({ a: slots[i], b: slots[i+1], w: null });
+    const R = Math.log2(p);
+    const rodadas = [r1];
+    for(let r = 1; r < R; r++){
+      rodadas.push(Array.from({ length: p >> (r+1) }, () => ({ a:null, b:null, w:null })));
+    }
+    const now = new Date().toISOString();
+    const ch = {
+      id: uuid(), sala: room, nome, status: 'em_andamento', campeao: null,
+      data: { atletas: list, rodadas }, created_at: now, updated_at: now
+    };
+    r1.forEach((m, i) => {
+      if(!m.a || !m.b){ m.bye = true; setWinner(ch, 0, i, m.a ? 'a' : 'b'); }
+    });
+    return ch;
+  }
+  function nextMatch(ch){
+    const rs = ch.data.rodadas;
+    for(let r = 0; r < rs.length; r++)
+      for(let i = 0; i < rs[r].length; i++){
+        const m = rs[r][i];
+        if(m.a && m.b && !m.w) return { r, i };
+      }
+    return null;
   }
 
-  function startTimer(){
-    if(running) return;
-    if(remaining <= 0) remaining = state.durationSec;
-    endAt = Date.now() + remaining * 1000;
-    running = true;
-    intervalId = setInterval(tick, 200);
+  // armazenamento local das chaves (+ nuvem quando houver)
+  function localChaves(){
+    try{ return (JSON.parse(lsGet(LS.chaves) || '[]')).filter(c => c.sala === room); }catch(e){ return []; }
   }
-  function pauseTimer(){
-    if(!running) return;
-    running = false;
-    clearInterval(intervalId);
+  function writeLocalChaves(listForRoom){
+    let all = [];
+    try{ all = JSON.parse(lsGet(LS.chaves) || '[]').filter(c => c.sala !== room); }catch(e){}
+    lsSet(LS.chaves, JSON.stringify(all.concat(listForRoom)));
   }
-  function stopTimer(){
-    running = false;
-    clearInterval(intervalId);
-    remaining = 0;
-    renderClock();
+  function saveChave(ch){
+    ch.updated_at = new Date().toISOString();
+    const list = localChaves().filter(c => c.id !== ch.id);
+    list.push(ch);
+    writeLocalChaves(list);
+    dbQueue('chaves', ch);
   }
-  function resetTimer(){
-    pauseTimer();
-    remaining = state.durationSec;
-    renderClock();
+  async function cloudChaves(){
+    if(!cloud) return null;
+    const { data, error } = await cloud.from('chaves').select('*').eq('sala', room);
+    if(error){ console.error(error); return null; }
+    return data;
   }
 
-  el('startBtn').addEventListener('click', startTimer);
-  el('pauseBtn').addEventListener('click', pauseTimer);
-  el('resetTimerBtn').addEventListener('click', resetTimer);
+  // =====================================================
+  //  MODO PLACAR (notebook)
+  // =====================================================
+  function startDisplay(){
+    let dRunning = false, dEnd = 0, dRemaining = 180, lastV = null;
 
-  function updateDuration(){
-    let m = parseInt(editMin.value, 10); if(isNaN(m) || m < 0) m = 0;
-    let s = parseInt(editSec.value, 10); if(isNaN(s) || s < 0) s = 0;
-    if(s > 59) s = 59;
-    state.durationSec = m * 60 + s;
-    if(!running){
+    function renderClock(){
+      const c = el('dClock');
+      const r = dRunning ? Math.max(0, (dEnd - Date.now())/1000) : dRemaining;
+      c.textContent = fmt(r);
+      c.classList.toggle('warn', r <= 10 && r > 0);
+    }
+    function onState(d, live){
+      if(!d) return;
+      el('dNameL').textContent = d.nameL || '—';
+      el('dNameR').textContent = d.nameR || '—';
+      el('dScoreL').textContent = d.scoreL || 0;
+      el('dScoreR').textContent = d.scoreR || 0;
+
+      const parts = [];
+      if(d.ctx && d.ctx.chaveNome) parts.push(d.ctx.chaveNome);
+      if(d.ctx && d.ctx.fase) parts.push(d.ctx.fase);
+      parts.push('Round ' + (d.round || 1));
+      el('dRound').textContent = parts.join(' · ');
+
+      const res = d.result, ov = el('dResult');
+      if(res){
+        ov.className = 'd-result ' + (res.lado === 'L' ? 'l' : 'r');
+        el('dResTag').textContent = res.campeao ? '🏆 CAMPEÃO' : 'VENCEDOR';
+        el('dResName').textContent = res.nome || '';
+        const met = res.metodo === 'finalizacao' ? 'por Finalização' : 'por Pontos (' + (d.scoreL||0) + ' x ' + (d.scoreR||0) + ')';
+        el('dResMet').textContent = met;
+        ov.hidden = false;
+      } else {
+        ov.hidden = true;
+      }
+
+      const t = d.timer;
+      if(t && t.v !== lastV){
+        lastV = t.v;
+        dRunning = !!t.running;
+        dRemaining = t.remaining;
+        // ao vivo: usa o tempo restante (não depende do relógio do outro aparelho)
+        dEnd = live ? Date.now() + t.remaining*1000 : t.endAt;
+        renderClock();
+      }
+    }
+
+    setInterval(renderClock, 200);
+
+    if(cloud){
+      cloudGet(room).then(d => onState(d, false));
+      cloudListen(onState);
+      // rede de segurança caso o realtime caia
+      setInterval(()=> cloudGet(room).then(d => onState(d, false)), 5000);
+    } else {
+      // teste local: outra aba do mesmo navegador
+      const load = () => {
+        try{ const d = JSON.parse(lsGet(LS.state) || 'null'); if(d) onState(d, false); }catch(e){}
+      };
+      load();
+      window.addEventListener('storage', e => { if(e.key === LS.state) load(); });
+    }
+
+    el('fsBtn').addEventListener('click', ()=>{
+      if(document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().catch(()=>{});
+    });
+    async function keepAwake(){ try{ if(navigator.wakeLock) await navigator.wakeLock.request('screen'); }catch(e){} }
+    keepAwake();
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) keepAwake(); });
+  }
+
+  // =====================================================
+  //  MODO CONTROLE (celular)
+  // =====================================================
+  function startControl(){
+    function safeLoad(){
+      try{ const raw = lsGet(LS.state); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+    }
+    const saved = safeLoad() || {};
+
+    const state = {
+      photo: saved.photo || null,                 // foto fica só neste aparelho
+      nameL: saved.nameL || '',
+      nameR: saved.nameR || '',
+      scoreL: typeof saved.scoreL === 'number' ? saved.scoreL : 0,
+      scoreR: typeof saved.scoreR === 'number' ? saved.scoreR : 0,
+      historyL: saved.historyL || [],
+      historyR: saved.historyR || [],
+      round: saved.round || 1,
+      durationSec: saved.timer && typeof saved.timer.durationSec === 'number' ? saved.timer.durationSec
+                 : (typeof saved.durationSec === 'number' ? saved.durationSec : 180),
+      result: saved.result || null,               // {lado, metodo, nome, campeao}
+      ctx: saved.ctx || null,                     // {chaveId, chaveNome, r, i, fase}
+      lutaId: saved.lutaId || uuid(),
+      savedAt: saved.savedAt || 0
+    };
+    let pickW = null, pickM = null;
+
+    // ---- Elementos ----
+    const nameL = el('nameL'), nameR = el('nameR');
+    const scoreLEl = el('scoreL'), scoreREl = el('scoreR');
+    const clockEl = el('clock');
+    const editMin = el('editMin'), editSec = el('editSec');
+    const roundNum = el('roundNum');
+
+    // ---- Timer (variáveis) ----
+    let remaining = state.durationSec;
+    let running = false, intervalId = null, endAt = null;
+
+    function timerSnapshot(){
+      return {
+        running,
+        remaining: Math.round(remaining*10)/10,
+        endAt: running ? endAt : 0,
+        durationSec: state.durationSec,
+        v: Date.now()
+      };
+    }
+    function publicData(){
+      return {
+        nameL: state.nameL, nameR: state.nameR,
+        scoreL: state.scoreL, scoreR: state.scoreR,
+        historyL: state.historyL, historyR: state.historyR,
+        round: state.round, timer: timerSnapshot(),
+        result: state.result, ctx: state.ctx, lutaId: state.lutaId,
+        savedAt: state.savedAt
+      };
+    }
+
+    // ---- Persistência + envio ----
+    let pushTimer = null;
+    function persist(){
+      state.savedAt = Date.now();
+      try{ lsSet(LS.state, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(()=> cloudSet(room, publicData()), 120);
+    }
+
+    // ---- Nomes ----
+    nameL.value = state.nameL; nameR.value = state.nameR;
+    nameL.addEventListener('input', ()=>{ state.nameL = nameL.value; persist(); renderEnd(); });
+    nameR.addEventListener('input', ()=>{ state.nameR = nameR.value; persist(); renderEnd(); });
+
+    // ---- Foto (só local, não vai para o banco) ----
+    function renderPhoto(){
+      const box = el('photoBox'), ph = el('ph');
+      let img = box.querySelector('img');
+      if(state.photo){
+        if(!img){ img = document.createElement('img'); box.insertBefore(img, box.firstChild); }
+        img.src = state.photo;
+        ph.style.display = 'none';
+      } else {
+        if(img) img.remove();
+        ph.style.display = 'flex';
+      }
+    }
+    renderPhoto();
+    el('takePhotoBtn').addEventListener('click', ()=> el('filePhoto').click());
+    el('filePhoto').addEventListener('change', (e)=>{
+      const input = e.target;
+      const file = input.files && input.files[0];
+      if(!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = ()=>{
+        const k = Math.min(1, 800 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        state.photo = c.toDataURL('image/jpeg', 0.7);
+        renderPhoto(); persist();
+        input.value = '';
+      };
+      img.onerror = ()=>{ URL.revokeObjectURL(url); input.value = ''; };
+      img.src = url;
+    });
+
+    // ---- Pontos ----
+    function renderScores(){
+      scoreLEl.textContent = state.scoreL;
+      scoreREl.textContent = state.scoreR;
+      renderEnd();
+    }
+    document.querySelectorAll('.pt-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const val = parseInt(btn.dataset.val, 10);
+        if(btn.dataset.side === 'L'){ state.scoreL += val; state.historyL.push(val); }
+        else { state.scoreR += val; state.historyR.push(val); }
+        renderScores(); persist();
+      });
+    });
+    document.querySelectorAll('.undo-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(btn.dataset.side === 'L' && state.historyL.length) state.scoreL -= state.historyL.pop();
+        else if(btn.dataset.side === 'R' && state.historyR.length) state.scoreR -= state.historyR.pop();
+        renderScores(); persist();
+      });
+    });
+
+    // ---- Round ----
+    el('roundPlus').addEventListener('click', ()=>{ state.round += 1; roundNum.textContent = state.round; persist(); });
+    el('roundMinus').addEventListener('click', ()=>{ state.round = Math.max(1, state.round - 1); roundNum.textContent = state.round; persist(); });
+
+    // ---- Cronômetro ----
+    function renderClock(){
+      clockEl.textContent = fmt(remaining);
+      clockEl.classList.toggle('warn', remaining <= 10 && remaining > 0);
+    }
+    function tick(){
+      remaining = Math.max(0, (endAt - Date.now()) / 1000);
+      renderClock();
+      if(remaining <= 0){
+        stopTimer();
+        if(navigator.vibrate){ try{ navigator.vibrate([200,100,200]); }catch(e){} }
+      }
+    }
+    function startTimer(){
+      if(running) return;
+      if(state.result) return;               // luta já encerrada
+      if(remaining <= 0) remaining = state.durationSec;
+      endAt = Date.now() + remaining * 1000;
+      running = true;
+      intervalId = setInterval(tick, 200);
+      persist();
+    }
+    function pauseTimer(){
+      if(!running) return;
+      running = false;
+      clearInterval(intervalId);
+      persist();
+    }
+    function stopTimer(){
+      running = false;
+      clearInterval(intervalId);
+      remaining = 0;
+      renderClock();
+      persist();
+    }
+    function resetTimer(){
+      running = false; clearInterval(intervalId);
       remaining = state.durationSec;
       renderClock();
+      persist();
     }
-    persist();
-  }
-  editMin.addEventListener('change', updateDuration);
-  editSec.addEventListener('change', updateDuration);
+    el('startBtn').addEventListener('click', startTimer);
+    el('pauseBtn').addEventListener('click', pauseTimer);
+    el('resetTimerBtn').addEventListener('click', resetTimer);
 
+    function updateDuration(){
+      let m = parseInt(editMin.value, 10); if(isNaN(m) || m < 0) m = 0;
+      let s = parseInt(editSec.value, 10); if(isNaN(s) || s < 0) s = 0;
+      if(s > 59) s = 59;
+      state.durationSec = m * 60 + s;
+      if(!running){ remaining = state.durationSec; renderClock(); }
+      persist();
+    }
+    editMin.addEventListener('change', updateDuration);
+    editSec.addEventListener('change', updateDuration);
+
+    function adoptTimer(t){
+      if(!t) return;
+      state.durationSec = t.durationSec;
+      editMin.value = Math.floor(state.durationSec / 60);
+      editSec.value = state.durationSec % 60;
+      clearInterval(intervalId); running = false;
+      if(t.running){
+        remaining = Math.max(0, (t.endAt - Date.now()) / 1000);
+        if(remaining > 0){ endAt = t.endAt; running = true; intervalId = setInterval(tick, 200); }
+      } else {
+        remaining = t.remaining;
+      }
+      renderClock();
+    }
+
+    // ---- Contexto da luta (chave / fase) ----
+    function renderCtx(){
+      const c = el('ctxLabel');
+      if(state.ctx){
+        c.hidden = false;
+        c.textContent = '🏆 ' + state.ctx.chaveNome + ' · ' + state.ctx.fase;
+      } else c.hidden = true;
+    }
+
+    // ---- Nova luta (limpa tudo) ----
+    function resetFight(){
+      pauseTimer();
+      state.photo = null;
+      state.nameL = ''; state.nameR = '';
+      state.scoreL = 0; state.scoreR = 0;
+      state.historyL = []; state.historyR = [];
+      state.round = 1;
+      state.result = null; state.ctx = null;
+      state.lutaId = uuid();
+      pickW = null; pickM = null;
+      nameL.value = ''; nameR.value = '';
+      remaining = state.durationSec;
+      renderClock(); renderPhoto(); renderScores();
+      roundNum.textContent = state.round;
+      renderCtx();
+    }
+    el('newFightBtn').addEventListener('click', ()=>{
+      const msg = (!state.result && state.ctx)
+        ? 'Há uma luta de chave em andamento sem resultado. Descartar e iniciar nova luta?'
+        : 'Iniciar nova luta? Foto, nomes e pontos serão apagados.';
+      if(!confirm(msg)) return;
+      resetFight();
+      persist();
+    });
+
+    // ---- Encerrar luta (vencedor + método) ----
+    function leader(){ return state.scoreL > state.scoreR ? 'L' : state.scoreR > state.scoreL ? 'R' : null; }
+    function renderEnd(){
+      const done = !!state.result;
+      const w = done ? state.result.lado : (pickW || leader());
+      const m = done ? state.result.metodo : (pickM || (w ? 'pontos' : null));
+      const wL = el('wL'), wR = el('wR'), mP = el('mP'), mF = el('mF');
+      wL.textContent = '🔴 ' + (state.nameL || 'Esquerda');
+      wR.textContent = '🔵 ' + (state.nameR || 'Direita');
+      wL.classList.toggle('on', w === 'L');
+      wR.classList.toggle('on', w === 'R');
+      mP.classList.toggle('on', m === 'pontos');
+      mF.classList.toggle('on', m === 'finalizacao');
+      const btn = el('confirmEnd');
+      btn.disabled = done;
+      btn.textContent = done ? 'Resultado registrado ✓' : 'Confirmar vencedor';
+      const msg = el('endMsg');
+      if(done){
+        let h = '<div>Vencedor: <b>' + esc(state.result.nome) + '</b> — ' +
+                (state.result.metodo === 'finalizacao' ? 'Finalização' : 'Pontos') + '</div>';
+        if(state.ctx) h += '<button class="btn-sec" id="nextBtn">' +
+                (state.result.campeao ? 'Ver chave (campeão definido) →' : 'Próxima luta da chave →') + '</button>';
+        msg.innerHTML = h;
+        const nb = el('nextBtn');
+        if(nb) nb.addEventListener('click', ()=>{ showView('bracket'); openChave(state.ctx.chaveId); });
+      } else {
+        msg.textContent = w ? '' : 'Escolha o vencedor (placar empatado).';
+      }
+    }
+    el('wL').addEventListener('click', ()=>{ if(!state.result){ pickW = 'L'; renderEnd(); } });
+    el('wR').addEventListener('click', ()=>{ if(!state.result){ pickW = 'R'; renderEnd(); } });
+    el('mP').addEventListener('click', ()=>{ if(!state.result){ pickM = 'pontos'; renderEnd(); } });
+    el('mF').addEventListener('click', ()=>{ if(!state.result){ pickM = 'finalizacao'; renderEnd(); } });
+
+    el('confirmEnd').addEventListener('click', ()=>{
+      if(state.result) return;
+      const w = pickW || leader();
+      if(!w){ el('endMsg').textContent = 'Escolha o vencedor (placar empatado).'; return; }
+      const m = pickM || 'pontos';
+      pauseTimer();
+
+      let ch = null, match = null;
+      if(state.ctx){
+        ch = localChaves().find(c => c.id === state.ctx.chaveId) || null;
+        if(ch) match = ch.data.rodadas[state.ctx.r][state.ctx.i];
+      }
+      const nomeL = match ? match.a : (state.nameL || 'Esquerda');
+      const nomeR = match ? match.b : (state.nameR || 'Direita');
+      const vencedor = w === 'L' ? nomeL : nomeR;
+      const tr = Math.round(remaining);
+      const result = { lado: w, metodo: m, nome: vencedor, campeao: false };
+
+      if(ch && match && !match.w){
+        match.metodo = m; match.pa = state.scoreL; match.pb = state.scoreR;
+        match.tr = tr; match.lutaId = state.lutaId;
+        setWinner(ch, state.ctx.r, state.ctx.i, w === 'L' ? 'a' : 'b');
+        if(ch.status === 'finalizada') result.campeao = true;
+        saveChave(ch);
+      }
+
+      dbQueue('lutas', {
+        id: state.lutaId, sala: room,
+        chave_id: state.ctx ? state.ctx.chaveId : null,
+        fase: state.ctx ? state.ctx.fase : null,
+        atleta_esq: nomeL, atleta_dir: nomeR,
+        pontos_esq: state.scoreL, pontos_dir: state.scoreR,
+        vencedor: vencedor, lado_vencedor: w === 'L' ? 'esquerda' : 'direita',
+        metodo: m === 'finalizacao' ? 'finalizacao' : 'pontos',
+        tempo_restante_s: tr, duracao_s: state.durationSec,
+        rounds: state.round,
+        created_at: new Date().toISOString()
+      });
+
+      state.result = result;
+      persist();
+      renderEnd();
+    });
+
+    // ---- Alternar entre Luta e Chaves ----
+    let view = 'fight';
+    function showView(v){
+      view = v;
+      el('fightView').hidden = v !== 'fight';
+      el('bracketView').hidden = v !== 'bracket';
+      el('viewBtn').textContent = v === 'fight' ? 'Chaves' : 'Luta';
+      if(v === 'bracket') loadChaves();
+    }
+    el('viewBtn').addEventListener('click', ()=> showView(view === 'fight' ? 'bracket' : 'fight'));
+
+    // =====================================================
+    //  Tela de chaves
+    // =====================================================
+    const bv = el('bracketView');
+    let chaves = [], pane = 'list', curId = null;
+
+    function mergeCloud(remote){
+      const byId = {};
+      chaves.forEach(c => byId[c.id] = c);
+      remote.forEach(rc => {
+        const lc = byId[rc.id];
+        if(!lc || (rc.updated_at || '') > (lc.updated_at || '')) byId[rc.id] = rc;
+      });
+      chaves = Object.values(byId);
+      writeLocalChaves(chaves);
+    }
+    function sortChaves(){ chaves.sort((a,b)=> (b.created_at||'').localeCompare(a.created_at||'')); }
+    async function loadChaves(){
+      chaves = localChaves(); sortChaves(); renderBracket();
+      const remote = await cloudChaves();
+      if(remote){ mergeCloud(remote); sortChaves(); renderBracket(); }
+    }
+    function openChave(id){
+      curId = id; pane = 'detail';
+      chaves = localChaves(); sortChaves();
+      renderBracket();
+      loadChavesQuiet();
+    }
+    async function loadChavesQuiet(){
+      const remote = await cloudChaves();
+      if(remote && view === 'bracket'){ mergeCloud(remote); sortChaves(); renderBracket(); }
+    }
+
+    function renderBracket(){
+      if(pane === 'new') return renderNew();
+      if(pane === 'detail'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch) return renderDetail(ch);
+        pane = 'list';
+      }
+      renderList();
+    }
+    function renderList(){
+      let h = '<button class="btn-main" data-act="new">+ Nova chave</button>';
+      if(!chaves.length) h += '<div class="end-msg">Nenhuma chave nesta sala ainda. Crie uma colocando os nomes dos atletas.</div>';
+      chaves.forEach(c => {
+        const n = (c.data.atletas || []).length;
+        h += '<button class="b-list-item" data-act="open" data-id="' + esc(c.id) + '"><span>' + esc(c.nome) +
+          '<small>' + n + ' atletas · ' + (c.campeao ? '🏆 ' + esc(c.campeao) : 'em andamento') + '</small></span><span>›</span></button>';
+      });
+      bv.innerHTML = h;
+    }
+    function renderNew(){
+      bv.innerHTML =
+        '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Nova chave</strong></div>' +
+        '<div class="b-form">' +
+        '<input type="text" id="bName" placeholder="Nome da chave (ex.: Adulto Azul Leve)" maxlength="40">' +
+        '<textarea id="bAthletes" placeholder="Um atleta por linha&#10;João Silva&#10;Pedro Souza&#10;Marcos Lima"></textarea>' +
+        '<label class="chk"><input type="checkbox" id="bShuffle" checked> Sortear os confrontos (desmarque para seguir a ordem digitada)</label>' +
+        '<div class="end-msg" id="bMsg"></div>' +
+        '<button class="btn-main" data-act="create">Gerar chave</button>' +
+        '</div>';
+    }
+    function renderDetail(ch){
+      const rs = ch.data.rodadas, R = rs.length, nxt = nextMatch(ch);
+      let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>' + esc(ch.nome) + '</strong></div>';
+      if(ch.campeao) h += '<div class="champ">🏆 Campeão: ' + esc(ch.campeao) + '</div>';
+      rs.forEach((rd, r) => {
+        h += '<h3>' + faseLabel(R, r) + '</h3>';
+        rd.forEach((m, i) => {
+          const isNext = nxt && nxt.r === r && nxt.i === i;
+          const live = state.ctx && !state.result && state.ctx.chaveId === ch.id && state.ctx.r === r && state.ctx.i === i;
+          const row = (side) => {
+            const nm = m[side];
+            let cls = 'b-row';
+            if(!nm) cls += ' tbd';
+            else if(m.w) cls += (m.w === side ? ' win' : ' lose');
+            let sc = '';
+            if(m.w && !m.bye && m.metodo === 'pontos') sc = '<span class="b-badge">' + (side === 'a' ? m.pa : m.pb) + ' pts</span>';
+            if(m.w === side && m.metodo === 'finalizacao') sc = '<span class="b-badge">finalização</span>';
+            return '<div class="' + cls + '"><span>' + (nm ? esc(nm) : '— a definir —') + (m.w === side ? ' ✓' : '') + '</span>' + sc + '</div>';
+          };
+          h += '<div class="b-card' + (isNext ? ' next' : '') + '">' + row('a') + row('b');
+          if(m.bye) h += '<div class="b-badge">Passa direto (sem adversário)</div>';
+          else if(live) h += '<button class="btn-main" data-act="back-fight">Em andamento · voltar à luta</button>';
+          else if(m.a && m.b && !m.w) h += '<button class="' + (isNext ? 'btn-main' : 'btn-sec') + '" data-act="start" data-r="' + r + '" data-i="' + i + '">▶ Iniciar esta luta</button>';
+          h += '</div>';
+        });
+      });
+      h += '<button class="btn-sec btn-danger" data-act="del">Excluir chave</button>';
+      bv.innerHTML = h;
+    }
+
+    function startFight(ch, r, i){
+      const m = ch.data.rodadas[r][i];
+      const same = state.ctx && state.ctx.chaveId === ch.id && state.ctx.r === r && state.ctx.i === i;
+      if(same && !state.result){ showView('fight'); return; }
+      if(state.ctx && !state.result && !confirm('Há outra luta de chave em andamento sem resultado. Trocar mesmo?')) return;
+      resetFight();
+      state.nameL = m.a; state.nameR = m.b;
+      nameL.value = m.a; nameR.value = m.b;
+      state.ctx = { chaveId: ch.id, chaveNome: ch.nome, r, i, fase: faseLabel(ch.data.rodadas.length, r) };
+      renderCtx(); renderEnd();
+      persist();
+      showView('fight');
+    }
+
+    bv.addEventListener('click', async (e)=>{
+      const b = e.target.closest('[data-act]'); if(!b) return;
+      const act = b.dataset.act;
+      if(act === 'new'){ pane = 'new'; renderBracket(); }
+      else if(act === 'back'){ pane = pane === 'detail' || pane === 'new' ? 'list' : pane; curId = null; renderBracket(); }
+      else if(act === 'open'){ curId = b.dataset.id; pane = 'detail'; renderBracket(); }
+      else if(act === 'back-fight'){ showView('fight'); }
+      else if(act === 'create'){
+        const nome = el('bName').value.trim() || 'Chave ' + (chaves.length + 1);
+        const atletas = el('bAthletes').value.split('\n').map(s => s.trim()).filter(Boolean);
+        if(atletas.length < 2){ el('bMsg').textContent = 'Coloque pelo menos 2 atletas.'; return; }
+        if(atletas.length > 64){ el('bMsg').textContent = 'Máximo de 64 atletas por chave.'; return; }
+        const ch = buildBracket(nome, atletas, el('bShuffle').checked);
+        saveChave(ch);
+        chaves = localChaves(); sortChaves();
+        curId = ch.id; pane = 'detail'; renderBracket();
+      }
+      else if(act === 'start'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch) startFight(ch, parseInt(b.dataset.r,10), parseInt(b.dataset.i,10));
+      }
+      else if(act === 'del'){
+        const ch = chaves.find(c => c.id === curId); if(!ch) return;
+        if(!confirm('Excluir a chave "' + ch.nome + '"? As lutas já registradas continuam no banco.')) return;
+        if(cloud){
+          const { error } = await cloud.from('chaves').delete().eq('id', ch.id);
+          if(error){ alert('Não foi possível excluir agora (sem conexão?).'); return; }
+        }
+        writeLocalChaves(localChaves().filter(c => c.id !== ch.id));
+        lsSet(LS.pending, JSON.stringify(pendingList().filter(it => !(it.table === 'chaves' && it.row.id === ch.id))));
+        if(state.ctx && state.ctx.chaveId === ch.id){ state.ctx = null; renderCtx(); persist(); }
+        chaves = localChaves(); sortChaves(); curId = null; pane = 'list'; renderBracket();
+      }
+    });
+
+    // ---- Estado inicial ----
+    nameL.value = state.nameL; nameR.value = state.nameR;
+    roundNum.textContent = state.round;
+    editMin.value = Math.floor(state.durationSec / 60);
+    editSec.value = state.durationSec % 60;
+    renderClock(); renderScores(); renderCtx();
+    adoptTimer(saved.timer);
+    showView('fight');
+
+    flushPending();
+    window.addEventListener('online', flushPending);
+    setInterval(()=>{ if(pendingList().length) flushPending(); }, 10000);
+
+    // se a sala já tem dados mais novos (ex.: outro celular), continua de onde parou
+    if(cloud){
+      cloudGet(room).then(d => {
+        if(d && (d.savedAt || 0) > state.savedAt + 1000){
+          Object.assign(state, {
+            nameL: d.nameL || '', nameR: d.nameR || '',
+            scoreL: d.scoreL || 0, scoreR: d.scoreR || 0,
+            historyL: d.historyL || [], historyR: d.historyR || [],
+            round: d.round || 1,
+            result: d.result || null, ctx: d.ctx || null,
+            lutaId: d.lutaId || state.lutaId, savedAt: d.savedAt
+          });
+          pickW = null; pickM = null;
+          nameL.value = state.nameL; nameR.value = state.nameR;
+          roundNum.textContent = state.round;
+          renderScores(); renderCtx();
+          adoptTimer(d.timer);
+          try{ lsSet(LS.state, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}
+        } else {
+          persist();
+        }
+        setConn('ok','Online · sala ' + room);
+      });
+    }
+  }
 })();
 </script>
 </body>

@@ -336,7 +336,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 [hidden]{display:none !important;}
 
 .chooser{
-  min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
   gap:16px;padding:24px;text-align:center;
 }
 .chooser h2{margin:0;font-size:22px;}
@@ -355,6 +355,15 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 .mode-btns button:active{transform:scale(.97);}
 .mode-btns button:disabled{opacity:.4;}
 .slot-info{font-size:12px;color:var(--muted);}
+.roles-help{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;text-align:left;}
+.roles-help div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);line-height:1.4;}
+.roles-help b{color:var(--text);font-size:14px;}
+.gate{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;max-width:320px;}
+.gate button{border:0;background:var(--accent,#2f7bff);color:#fff;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:700;width:220px;}
+.room-cards{display:flex;gap:10px;width:100%;max-width:420px;}
+.room-card{flex:1;border:2px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:12px 8px;font-size:16px;font-weight:700;}
+.room-card small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;}
+.room-card.sel{border-color:#2f7bff;}
 .b-form select{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font-size:15px;width:100%;font-family:inherit;}
 .b-form label.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);}
 .empty-fight{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;padding:48px 16px;color:var(--muted);font-size:14px;}
@@ -462,19 +471,31 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
 <div class="chooser" id="chooser" hidden>
   <h2>🥊 Placar de Luta</h2>
-  <p>Qual é a sua função neste aparelho?</p>
-  <label>Código da sala (árbitro e monitor usam o mesmo)
-    <input id="roomInput" maxlength="20" autocapitalize="off" autocomplete="off" spellcheck="false">
-  </label>
-  <div class="warn-box" id="lockMsg" hidden style="max-width:320px;text-align:left"></div>
-  <div class="mode-btns">
-    <button id="pickControl">🥋 Arbitrar<small>Conduz as lutas da sala e também cria e edita chaves</small></button>
-    <button id="pickDisplay">🖥 Monitor<small>Só exibe o placar (telão)</small></button>
-    <button id="pickManager">🛠 Gestor<small>Sem código e sem conduzir luta: acompanha e edita as chaves de todas as salas</small></button>
+  <div class="roles-help">
+    <div><b>🥋 Arbitrar</b> — conduz as lutas da sala (pontos, tempo, vencedor) e também cria e edita chaves, atletas e resultados.</div>
+    <div><b>🖥 Monitor</b> — só exibe o placar da sala (telão). Não altera nada.</div>
+    <div><b>🛠 Gestor</b> — não usa sala e não conduz luta: acompanha e edita as chaves e resultados de todas as salas.</div>
   </div>
-  <div class="slot-info" id="slotInfo">Cada código aceita 1 árbitro e 1 monitor. O gestor não usa código.</div>
-  <div class="b-pub-title">🏆 Chaves desta sala</div>
-  <div class="bview b-pub" id="pubChaves"></div>
+  <div class="warn-box" id="lockMsg" hidden style="max-width:320px;text-align:left"></div>
+  <div class="gate" id="gate" hidden>
+    <p>Digite a senha para entrar</p>
+    <input id="pwInput" type="password" autocomplete="off" placeholder="Senha">
+    <button id="pwBtn">Entrar</button>
+    <div class="end-msg" id="pwMsg" hidden></div>
+  </div>
+  <div class="gate" id="roleBox" hidden style="max-width:420px">
+    <p>Escolha a sala (árbitro e monitor) e veja quem está conectado</p>
+    <input type="hidden" id="roomInput">
+    <div class="room-cards" id="roomCards"></div>
+    <div class="mode-btns">
+      <button id="pickControl">🥋 Arbitrar</button>
+      <button id="pickDisplay">🖥 Monitor</button>
+      <button id="pickManager">🛠 Gestor<small>Todas as salas, sem escolher sala</small></button>
+    </div>
+    <div class="slot-info" id="slotInfo">Cada sala aceita 1 árbitro e 1 monitor.</div>
+    <div class="b-pub-title">🏆 Chaves da sala escolhida</div>
+    <div class="bview b-pub" id="pubChaves"></div>
+  </div>
 </div>
 
 <div class="display" id="displayView" hidden>
@@ -643,7 +664,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
   const LS = {
     state:'arbitro_luta_state_v1', mode:'placar_modo', room:'placar_sala',
-    chaves:'placar_chaves_v1', pending:'placar_pendentes_v1', device:'placar_aparelho'
+    chaves:'placar_chaves_v1', pending:'placar_pendentes_v1', device:'placar_aparelho',
+    senha:'placar_senha', liberado:'placar_acesso_ok'
   };
   const el = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
@@ -756,6 +778,29 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   };
   function normMode(m){ if(m === 'controle') return 'arbitro'; if(m === 'placar') return 'monitor'; return ROLES[m] ? m : null; }
 
+  // salas fixas (árbitro e monitor escolhem entre elas)
+  const SALAS = ['tatame1', 'tatame2'];
+  const salaOk = x => SALAS.includes(x);
+  // senha guardada numa tabela do Supabase; a conferência é feita pela função verificar_senha
+  async function checkSenha(senha){
+    if(!cloud) return { ok: true, skipped: true };
+    try{
+      const { data, error } = await cloud.rpc('verificar_senha', { p_senha: senha });
+      if(error) return { ok: false, erro: error.message };
+      return { ok: data === true };
+    }catch(e){ return { ok: false, erro: String(e) }; }
+  }
+  async function liberado(){
+    if(!cloud) return true;
+    const sv = lsGet(LS.senha);
+    if(!sv) return false;
+    const r = await checkSenha(sv);
+    if(r.erro) return lsGet(LS.liberado) === '1';      // sem rede: confia no último acesso válido
+    if(!r.ok){ lsSet(LS.senha, ''); lsSet(LS.liberado, ''); return false; }
+    lsSet(LS.liberado, '1');
+    return true;
+  }
+
   const DEVICE = (() => { let d = lsGet(LS.device); if(!d){ d = uuid(); lsSet(LS.device, d); } return d; })();
   // ok=false => a vaga já está com outro aparelho. Falha de rede/SQL ausente não bloqueia (warn).
   async function claimSlot(sala, papel){
@@ -795,7 +840,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   }));
   function choose(mode){
     if(mode === 'gestor'){ lsSet(LS.mode, mode); location.href = location.pathname + '?modo=gestor'; return; }
-    room = cleanRoom(el('roomInput').value) || 'tatame1';
+    room = salaOk(el('roomInput').value) ? el('roomInput').value : SALAS[0];
     lsSet(LS.room, room); lsSet(LS.mode, mode);
     location.href = location.pathname + '?modo=' + mode + '&sala=' + room;
   }
@@ -806,33 +851,36 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   // "?sala=xxx" sem "modo" abre direto a tela inicial (voltar do app)
   const wantChooser = params.has('sala') && !params.get('modo');
   let mode = normMode(params.get('modo')) || (wantChooser ? null : normMode(lsGet(LS.mode)));
-  if(mode){
-    lsSet(LS.mode, mode);
-    if(mode !== 'monitor') scopeAll = true;
-    gestorMode = mode === 'gestor';
-    if(mode !== 'gestor') lsSet(LS.room, room);
-    (ROLES[mode].slot ? claimSlot(room, ROLES[mode].slot) : Promise.resolve({ ok: true, skipped: true })).then(r => {
+  async function boot(){
+    const open = await liberado();
+    if(mode && open){
+      if(cloud && mode !== 'gestor' && !salaOk(room)) room = SALAS[0];
+      lsSet(LS.mode, mode);
+      if(mode !== 'monitor') scopeAll = true;
+      gestorMode = mode === 'gestor';
+      if(mode !== 'gestor') lsSet(LS.room, room);
+      const r = await (ROLES[mode].slot ? claimSlot(room, ROLES[mode].slot) : Promise.resolve({ ok: true, skipped: true }));
       if(r.ok){
         showOnly(mode === 'monitor' ? 'placar' : 'controle');
         if(mode === 'monitor') startDisplay(); else startControl(mode);
         if(!r.skipped && !r.warn) holdSlot(ROLES[mode].slot);
-      } else {
-        el('roomInput').value = room;
-        const lm = el('lockMsg');
-        lm.hidden = false;
-        lm.textContent = '🔒 A sala "' + room + '" já tem um ' + ROLES[mode].nome + ' ativo em outro aparelho. ' +
-          'Cada código aceita 1 árbitro e 1 monitor. Use outro código, ou tente de novo em até 1 minuto depois que o outro aparelho fechar.';
-        showOnly('chooser');
-        setConn('warn', '');
-        startChooser();
+        if(cloud) setInterval(()=> liberado().then(v => { if(!v) location.reload(); }), 120000);   // senha trocada no banco: volta ao início
+        return;
       }
-    });
-  } else {
+      const lm = el('lockMsg');
+      lm.hidden = false;
+      lm.textContent = '🔒 A sala "' + room + '" já tem um ' + ROLES[mode].nome + ' ativo em outro aparelho. ' +
+        'Cada sala aceita 1 árbitro e 1 monitor. Escolha a outra sala, ou tente de novo em até 1 minuto depois que o outro aparelho fechar.';
+    } else if(mode && !open){
+      const lm = el('lockMsg'); lm.hidden = false; lm.textContent = '🔑 Digite a senha para entrar.';
+    }
+    if(!salaOk(room)) room = SALAS[0];
     el('roomInput').value = room;
     showOnly('chooser');
     setConn('warn', '');
-    startChooser();
+    startChooser(open);
   }
+  boot();
 
   // =====================================================
   //  CHAVES (mata-mata)
@@ -1451,39 +1499,83 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   // =====================================================
   //  TELA INICIAL: chaves da sala (somente leitura)
   // =====================================================
-  function startChooser(){
+  function startChooser(open){
     const box = el('pubChaves');
-    let list = [], openId = null, typing = null;
+    let list = [], openId = null, status = {};
+    function applyGate(v){
+      open = v;
+      el('gate').hidden = v;
+      el('roleBox').hidden = !v;
+    }
     function render(){
       const ch = openId && list.find(c => c.id === openId);
       box.innerHTML = ch ? detailHTML(ch, null) : chaveListHTML(list);
     }
-    async function load(){
-      room = cleanRoom(el('roomInput').value) || 'tatame1';
+    function who(st){
+      if(!st) return cloud ? '…' : '';
+      const p = [];
+      if(st.controle) p.push('1 árbitro');
+      if(st.placar) p.push('1 monitor');
+      return p.length ? '🟢 ' + p.join(' · ') : '⚪ ninguém conectado';
+    }
+    function renderRooms(){
+      el('roomCards').innerHTML = SALAS.map(x =>
+        '<button class="room-card' + (x === room ? ' sel' : '') + '" data-sala="' + x + '">' + esc(x) +
+        '<small>' + who(status[x]) + '</small></button>').join('');
+      const st = status[room] || {};
+      el('pickControl').disabled = !!st.controle;
+      el('pickDisplay').disabled = !!st.placar;
+      el('pickControl').innerHTML = '🥋 Arbitrar' + (st.controle ? '<small>já há um árbitro conectado nesta sala</small>' : '<small>Sala ' + esc(room) + '</small>');
+      el('pickDisplay').innerHTML = '🖥 Monitor' + (st.placar ? '<small>já há um monitor conectado nesta sala</small>' : '<small>Sala ' + esc(room) + '</small>');
+    }
+    async function loadStatus(){
+      if(!cloud || !open) return;
+      const res = await Promise.all(SALAS.map(x => cloud.rpc('slot_status', { p_sala: x, p_device: DEVICE })));
+      res.forEach((r, i) => {
+        if(r.error || !Array.isArray(r.data)) return;
+        const st = {}; r.data.forEach(y => { st[y.papel] = y.ocupado; });
+        status[SALAS[i]] = st;
+      });
+      renderRooms();
+    }
+    async function loadChaves(){
       const mine = room;
       list = mergeLists(localChaves(), null); render();
       const remote = await cloudChaves();
       if(remote && mine === room){ list = mergeLists(list, remote); render(); }
-      if(cloud){
-        const { data, error } = await cloud.rpc('slot_status', { p_sala: mine, p_device: DEVICE });
-        if(!error && Array.isArray(data) && mine === room){
-          const busy = {};
-          data.forEach(x => busy[x.papel] = x.ocupado);
-          el('pickControl').disabled = !!busy.controle;
-          el('pickDisplay').disabled = !!busy.placar;
-          el('slotInfo').textContent = 'Sala ' + mine + ' · 🥋 Árbitro: ' + (busy.controle ? 'ocupado' : 'livre') +
-            ' · 🖥 Monitor: ' + (busy.placar ? 'ocupado' : 'livre');
-        }
-      }
     }
+    function pick(x){
+      room = x; el('roomInput').value = x; openId = null;
+      renderRooms(); loadChaves();
+    }
+    el('roomCards').addEventListener('click', e => {
+      const b = e.target.closest('[data-sala]'); if(b) pick(b.dataset.sala);
+    });
     box.addEventListener('click', e => {
       const b = e.target.closest('[data-act]'); if(!b) return;
       if(b.dataset.act === 'open'){ openId = b.dataset.id; render(); }
       else if(b.dataset.act === 'back'){ openId = null; render(); }
     });
-    el('roomInput').addEventListener('input', ()=>{ clearTimeout(typing); openId = null; typing = setTimeout(load, 500); });
-    setInterval(()=>{ if(!el('chooser').hidden) load(); }, 10000);
-    load();
+    async function entrar(){
+      const v = el('pwInput').value;
+      const m = el('pwMsg');
+      const r = await checkSenha(v);
+      if(r.ok){
+        lsSet(LS.senha, v); lsSet(LS.liberado, '1');
+        m.hidden = true; el('lockMsg').hidden = true;
+        // se veio de um link direto (?modo=...), segue para a função pedida
+        if(mode) location.reload(); else { applyGate(true); renderRooms(); loadStatus(); loadChaves(); }
+      } else {
+        m.hidden = false;
+        m.textContent = r.erro ? 'Não foi possível validar a senha (sem conexão ou SQL da senha não aplicado).' : 'Senha incorreta.';
+      }
+    }
+    el('pwBtn').addEventListener('click', entrar);
+    el('pwInput').addEventListener('keydown', e => { if(e.key === 'Enter') entrar(); });
+    setInterval(()=>{ if(!el('chooser').hidden) loadStatus(); }, 8000);
+    applyGate(open);
+    renderRooms();
+    if(open){ loadStatus(); loadChaves(); }
   }
 
   // =====================================================
@@ -2255,7 +2347,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Nova chave</strong></div>' +
         '<div class="b-form">' +
         '<input type="text" id="bName" placeholder="Nome da chave (ex.: Adulto Azul Leve)" maxlength="40">' +
-        '<input type="text" id="bSala" placeholder="Sala / tatame onde será arbitrada (ex.: tatame1)" maxlength="20" value="' + esc(lsGet(LS.room) || 'tatame1') + '">' +
+        '<label class="fld">Sala onde será arbitrada<select id="bSala">' + SALAS.map(x => '<option value="' + x + '"' + (x === (salaSel || lsGet(LS.room)) ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
         '<textarea id="bAthletes" placeholder="Um atleta por linha&#10;João Silva&#10;Pedro Souza&#10;Marcos Lima"></textarea>' +
         '<div class="b-dur"><span>Tempo de cada luta</span><input type="number" id="bMin" min="0" max="99" value="' + Math.floor(state.durationSec/60) + '"> : <input type="number" id="bSec" min="0" max="59" value="' + (state.durationSec%60) + '"></div>' +
         '<div class="warn-box" style="background:var(--panel-2);border-color:var(--line)"><b>Formato pela quantidade de atletas</b><br>' +
@@ -2327,10 +2419,10 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       }
       else if(act === 'moveroom'){
         const ch = chaves.find(c => c.id === curId); if(!ch) return;
-        const v = prompt('Sala (código do tatame) desta chave:', ch.sala);
+        const v = prompt('Sala desta chave (' + SALAS.join(' ou ') + '):', ch.sala);
         if(v == null) return;
         const nova = cleanRoom(v);
-        if(!nova){ alert('Código de sala inválido.'); return; }
+        if(!salaOk(nova)){ alert('Sala inválida. Use: ' + SALAS.join(' ou ') + '.'); return; }
         if(nova === ch.sala) return;
         ch.sala = nova;
         saveChave(ch);
@@ -2355,8 +2447,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         if(atletas.length > 64){ el('bMsg').textContent = 'Máximo de 64 atletas por chave.'; return; }
         const dur = (parseInt(el('bMin').value,10)||0)*60 + Math.min(59, parseInt(el('bSec').value,10)||0);
         if(dur <= 0){ el('bMsg').textContent = 'Defina o tempo de cada luta.'; return; }
-        const sala = cleanRoom(el('bSala').value);
-        if(!sala){ el('bMsg').textContent = 'Informe a sala (tatame) onde esta chave será arbitrada.'; return; }
+        const sala = el('bSala').value;
         const dup = firstDuplicate(atletas);
         if(dup){ el('bMsg').textContent = 'Nome repetido: "' + dup + '". Cada atleta precisa de um nome diferente (ex.: acrescente o sobrenome).'; return; }
         const ch = buildFor(nome, atletas, el('bShuffle').checked, dur);

@@ -825,10 +825,14 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   }
   function holdSlot(papel){
     const beat = () => claimSlot(room, papel).then(r => { if(!r.ok) location.reload(); });
-    setInterval(beat, 20000);
+    heldSlot = { sala: room, papel };
+    setInterval(beat, 10000);
     document.addEventListener('visibilitychange', () => { if(!document.hidden) beat(); });
-    window.addEventListener('pagehide', e => { if(!e.persisted) releaseSlot(room, papel); });
+    // libera SEMPRE ao sair (inclusive bfcache); se a página voltar do cache, reocupa a vaga
+    window.addEventListener('pagehide', () => releaseSlot(room, papel));
+    window.addEventListener('pageshow', e => { if(e.persisted) beat(); });
   }
+  let heldSlot = null;
 
   // ---------- Escolha de função ----------
   function showOnly(which){
@@ -838,6 +842,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   }
   document.querySelectorAll('.switch-mode').forEach(b => b.addEventListener('click', ()=>{
     lsSet(LS.mode, '');
+    if(heldSlot) releaseSlot(heldSlot.sala, heldSlot.papel);
     location.href = location.pathname + '?sala=' + room;
   }));
   function choose(mode, sala){
@@ -852,6 +857,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   document.querySelectorAll('.logout').forEach(b => b.addEventListener('click', ()=>{
     if(b.dataset.ask === '1' && !confirm('Sair? Será preciso digitar a senha de novo neste aparelho.')) return;
     lsSet(LS.senha, ''); lsSet(LS.liberado, ''); lsSet(LS.mode, '');
+    if(heldSlot) releaseSlot(heldSlot.sala, heldSlot.papel);
     location.href = location.pathname;
   }));
 
@@ -1577,7 +1583,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     }
     el('pwBtn').addEventListener('click', entrar);
     el('pwInput').addEventListener('keydown', e => { if(e.key === 'Enter') entrar(); });
-    setInterval(()=>{ if(!el('chooser').hidden && pending) loadStatus(); }, 8000);
+    setInterval(()=>{ if(!el('chooser').hidden && pending) loadStatus(); }, 4000);
     applyGate(open);
     step('role');
   }

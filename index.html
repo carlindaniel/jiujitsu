@@ -1325,6 +1325,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     } else {
       ch.data.lutas.forEach(m => out.push({ key: m.key, fase: m.fase, m }));
     }
+    (ch.data.extras || []).forEach(m => out.push({ key: m.key, fase: m.fase, m }));   // confrontos definidos à mão
     return out;
   }
   function getFight(ch, key){ return fightList(ch).find(f => f.key === key) || null; }
@@ -1348,6 +1349,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   }
   // esta luta decide o 1º lugar?
   function isFinalFight(ch, key){
+    if((ch.data.extras || []).some(x => x.key === key)) return false;
     const fm = fmtOf(ch);
     if(fm === 'mata') return key === (ch.data.rodadas.length - 1) + ':0';
     if(fm === 'dupla') return true;
@@ -1410,10 +1412,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const pen = (opts && opts.manage && nm && !m.w) ? '<button class="btn-sec" style="padding:2px 8px;margin-left:6px;width:auto" data-act="ren" data-name="' + esc(nm) + '" title="Editar nome">✏️</button>' : '';
       return '<div class="' + cls + '"><span>' + (nm ? esc(nm) : '— a definir —') + (m.w === side ? ' ✓' : '') + pen + '</span>' + sc + '</div>';
     };
-    const canSwap = opts && opts.manage && m.a && m.b && !m.w && !m.dyn && (fmtOf(ch) !== 'mata' || /^0:/.test(f.key));
+    const canSwap = opts && opts.manage && m.a && m.b && !m.w && !m.dyn && !m.extra && (fmtOf(ch) !== 'mata' || /^0:/.test(f.key));
+    const canDef = opts && opts.manage && !m.w && !m.dyn && !m.bye && (m.extra || fmtOf(ch) !== 'mata' || (/^0:/.test(f.key) && m.a && m.b));
     let h = '<div class="b-card' + (isNext ? ' next' : '') + '">' + row('a') + row('b');
     if(isNext && !opts) h += '<div class="b-badge">▶ Próxima luta</div>';
     if(canSwap && !live) h += '<button class="btn-sec" data-act="swap" data-key="' + esc(f.key) + '">⇄ Trocar lados</button>';
+    if(canDef && !live) h += '<button class="btn-sec" data-act="defm" data-key="' + esc(f.key) + '">🎯 Definir confronto</button>';
     if(opts && opts.fight){
       if(live) h += '<button class="btn-main" data-act="back-fight">Em andamento · voltar à luta</button>';
       else if(m.a && m.b && !m.w) h += '<button class="' + (isNext ? 'btn-main' : 'btn-sec') + '" data-act="start" data-key="' + esc(f.key) + '">▶ Iniciar esta luta</button>';
@@ -1454,6 +1458,9 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         h += cardHTML(ch, { key: m.key, m }, opts, nxtKey);
       });
     }
+    const ex = ch.data.extras || [];
+    if(ex.length) h += '<h3>Confrontos definidos à mão</h3>' + ex.map(m => cardHTML(ch, { key: m.key, m }, opts, nxtKey)).join('');
+    if(opts && opts.manage && (ch.data.atletas || []).length >= 2) h += '<button class="btn-sec" data-act="newm">➕ Criar confronto</button>';
     if(opts && opts.manage) h += '<button class="btn-sec btn-danger" data-act="del">Excluir chave</button>';
     if(opts) h += '<button class="btn-sec" data-act="back">← Voltar às chaves</button>';
     return h;
@@ -2169,25 +2176,24 @@ header .left{display:flex;flex-direction:column;gap:3px;}
           const st = why === 'live' ? 'lutando agora' : why === 'fought' ? 'já lutou (apague o resultado para remover)' : 'ainda não lutou';
           h += '<div class="a-row"><span>' + esc(a.name) + '<small>' + st + '</small></span>' +
             '<button class="btn-sec" data-act="ren" data-name="' + esc(a.name) + '">✏️ Nome</button>' +
+            '<button class="btn-sec" data-act="mov" data-name="' + esc(a.name) + '">➡ Mover</button>' +
             (why ? '' : '<button class="btn-sec btn-danger" data-act="rm" data-i="' + a.i + '" data-s="' + a.s + '">Remover</button>') + '</div>';
         });
       } else {
         ch.data.atletas.forEach((nm, k) => {
-          h += '<div class="a-row"><span>' + esc(nm) + '</span><button class="btn-sec" data-act="ren" data-name="' + esc(nm) + '">✏️ Nome</button><button class="btn-sec btn-danger" data-act="rm" data-i="' + k + '" data-s="x">Remover</button></div>';
+          h += '<div class="a-row"><span>' + esc(nm) + '</span><button class="btn-sec" data-act="ren" data-name="' + esc(nm) + '">✏️ Nome</button><button class="btn-sec" data-act="mov" data-name="' + esc(nm) + '">➡ Mover</button><button class="btn-sec btn-danger" data-act="rm" data-i="' + k + '" data-s="x">Remover</button></div>';
         });
       }
       h += '<button class="btn-sec" data-act="back">← Voltar à chave</button>';
       bv.innerHTML = h;
     }
     // troca o conjunto de atletas refazendo a chave (formatos fixos / mudança de formato)
-    function rebuildWith(ch, list){
-      if(state.ctx && !state.result && state.ctx.chaveId === ch.id){
-        alert('Há uma luta desta chave em andamento. Encerre ou descarte antes de mudar os atletas.');
-        return false;
-      }
+    // refaz a chave com outra lista de atletas (sem tela, sem salvar); devolve a nova chave e os resultados perdidos
+    function rebuildCore(ch, list){
       // resultados já registrados são mantidos quando o mesmo confronto existir na chave refeita
-      const old = fightList(ch).filter(f => f.m.w).map(f => ({ fase: f.fase, m: JSON.parse(JSON.stringify(f.m)), used: false }));
+      const old = fightList(ch).filter(f => f.m.w && !f.m.extra).map(f => ({ fase: f.fase, m: JSON.parse(JSON.stringify(f.m)), used: false }));
       const nch = buildFor(ch.nome, list, false, ch.data.duracao);
+      nch.data.extras = (ch.data.extras || []).filter(x => x.w || (list.includes(x.a) && list.includes(x.b)));
       const pk = (a, b) => [a, b].sort().join('|');
       for(let it = 0; it < 30; it++){
         let any = false;
@@ -2203,7 +2209,15 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         finalizeChave(nch);
         if(!any) break;
       }
-      const lost = old.filter(x => !x.used);
+      return { nch, old, lost: old.filter(x => !x.used) };
+    }
+    function adoptChave(c, nch){ c.data = nch.data; c.campeao = nch.campeao; c.status = nch.status; }
+    function rebuildWith(ch, list){
+      if(state.ctx && !state.result && state.ctx.chaveId === ch.id){
+        alert('Há uma luta desta chave em andamento. Encerre ou descarte antes de mudar os atletas.');
+        return false;
+      }
+      const { nch, old, lost } = rebuildCore(ch, list);
       let q = 'O formato da chave vai mudar para "' + FORMATO_TXT[fmtFor(list.length)] + '" (' + list.length + ' atletas) e os confrontos serão refeitos na ordem da lista.';
       if(old.length) q += '\n\nResultados mantidos: ' + (old.length - lost.length) + ' de ' + old.length + '.';
       if(lost.length) q += '\n\n⚠ Serão APAGADOS (o confronto não existe mais na nova chave):\n' + lost.map(x => '• ' + x.fase + ': ' + x.m.a + ' x ' + x.m.b + ' → ' + x.m[x.m.w]).join('\n');
@@ -2215,6 +2229,147 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       if(state.ctx && state.ctx.chaveId === ch.id){ resetFight(); persist(); }
       refreshChaves();
       return true;
+    }
+    // ---- mover atleta entre chaves (opera em cópias; só grava depois da confirmação) ----
+    function liveIn(c){ return !!(state.ctx && !state.result && state.ctx.chaveId === c.id); }
+    function doAdd(c, name){
+      if(c.data.atletas.some(x => x.toLowerCase() === name.toLowerCase())) return { err: 'Já existe um atleta com o nome "' + name + '" na chave "' + c.nome + '".' };
+      const n = c.data.atletas.length + 1;
+      if(n > 64) return { err: 'A chave "' + c.nome + '" já tem 64 atletas.' };
+      if(fmtOf(c) !== 'mata' || fmtFor(n) !== 'mata'){
+        if(liveIn(c)) return { err: 'Há uma luta em andamento na chave "' + c.nome + '". Encerre ou descarte antes.' };
+        const r = rebuildCore(c, c.data.atletas.concat(name));
+        adoptChave(c, r.nch);
+        return { lost: r.lost, ids: r.lost.map(x => x.m.lutaId).filter(Boolean), expanded: false };
+      }
+      let live = liveMatch(c), expanded = false;
+      let slot = findFree(c, live);
+      if(!slot){
+        expandBracket(c); expanded = true;
+        if(live) live = { r: live.r + 1, i: live.i };
+        slot = findFree(c, live);
+      }
+      if(!slot) return { err: 'Não dá para encaixar na chave "' + c.nome + '": todas as lutas possíveis já foram decididas.' };
+      placeAthlete(c, slot, name);
+      return { lost: [], ids: normalize(c) || [], expanded };
+    }
+    function doRemove(c, name){
+      const n = c.data.atletas.length;
+      if(n <= 1) return { err: 'A chave "' + c.nome + '" ficaria sem atletas. Para desfazê-la use "Excluir chave".' };
+      if(fmtOf(c) !== 'mata' || fmtFor(n - 1) !== 'mata'){
+        if(liveIn(c)) return { err: 'Há uma luta em andamento na chave "' + c.nome + '". Encerre ou descarte antes.' };
+        const r = rebuildCore(c, c.data.atletas.filter(x => x !== name));
+        adoptChave(c, r.nch);
+        return { lost: r.lost, ids: r.lost.map(x => x.m.lutaId).filter(Boolean), expanded: false };
+      }
+      const a = athletesOf(c).find(x => x.name === name);
+      if(!a) return { err: '"' + name + '" não foi encontrado na chave "' + c.nome + '".' };
+      const why = removeBlock(c, a.i, a.s, liveMatch(c));
+      if(why === 'live') return { err: '"' + name + '" está lutando agora.' };
+      if(why) return { err: '"' + name + '" já lutou na chave "' + c.nome + '". Apague o resultado da luta dele antes de mover.' };
+      const m = c.data.rodadas[0][a.i];
+      if(m.w) clearUp(c, 0, a.i);
+      m[a.s] = null;
+      const k = c.data.atletas.indexOf(name); if(k >= 0) c.data.atletas.splice(k, 1);
+      c.data.extras = (c.data.extras || []).filter(x => x.w || (x.a !== name && x.b !== name));
+      return { lost: [], ids: normalize(c) || [], expanded: false };
+    }
+    function moveAthlete(src, name){
+      const dests = chaves.filter(c => c.id !== src.id);
+      if(!dests.length){ alert('Não há outra chave para receber o atleta.'); return; }
+      const v = prompt('Mover "' + name + '" para qual chave? Digite o número:\n\n' +
+        dests.map((c, i) => (i + 1) + ' — ' + c.nome + (c.status === 'finalizada' ? ' (finalizada)' : '')).join('\n'));
+      if(v == null) return;
+      const dst = dests[parseInt(v, 10) - 1];
+      if(!dst){ alert('Número inválido.'); return; }
+      const cs = JSON.parse(JSON.stringify(src)), cd = JSON.parse(JSON.stringify(dst));
+      const r1 = doRemove(cs, name); if(r1.err){ alert(r1.err); return; }
+      const r2 = doAdd(cd, name);    if(r2.err){ alert(r2.err); return; }
+      const lost = r1.lost.map(x => ({ c: src.nome, x })).concat(r2.lost.map(x => ({ c: dst.nome, x })));
+      let q = 'Mover "' + name + '" de "' + src.nome + '" para "' + dst.nome + '"?\n\nO formato das chaves pode mudar conforme a quantidade de atletas (origem: ' +
+        FORMATO_TXT[fmtOf(cs)] + '; destino: ' + FORMATO_TXT[fmtOf(cd)] + ').';
+      if(r2.expanded) q += '\n\nA chave de destino ganhará uma fase extra no início para encaixar o atleta.';
+      if(lost.length) q += '\n\n⚠ Serão APAGADOS (o confronto não existe mais):\n' + lost.map(z => '• ' + z.c + ' · ' + z.x.fase + ': ' + z.x.m.a + ' x ' + z.x.m.b + ' → ' + z.x.m[z.x.m.w]).join('\n');
+      if(!confirm(q)) return;
+      [[src, cs, r1], [dst, cd, r2]].forEach(([orig, cl, r]) => {
+        adoptChave(orig, cl); orig.data.extras = cl.data.extras;
+        saveChave(orig);
+        queueDeletes(r.ids);
+        fightList(orig).forEach(f => { if(f.m.w && f.m.lutaId) dbQueueMerge('lutas', lutaRow(orig, f)); });
+      });
+      const cc = state.ctx && [src, dst].find(c => c.id === state.ctx.chaveId);
+      if(cc){
+        if(r2.expanded && cc === dst){
+          const mm = /^(\d+):(\d+)$/.exec(ctxKey(state.ctx));
+          if(mm){ state.ctx.key = (+mm[1] + 1) + ':' + mm[2]; persist(); }
+        } else if(state.result || !getFight(cc, ctxKey(state.ctx))){ resetFight(); persist(); }
+      }
+      refreshChaves();
+      alert('✓ "' + name + '" movido para "' + dst.nome + '".');
+    }
+
+    // ---- confrontos definidos à mão (não dependem de lutas anteriores) ----
+    function matchupForm(ch, title, f, extra){
+      const opt = sel => ch.data.atletas.slice().sort((x, y) => x.localeCompare(y, 'pt-BR', { sensitivity: 'base' }))
+        .map(n => '<option value="' + esc(n) + '"' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+      const m = f ? f.m : {};
+      return '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>' + title + ' · ' + esc(ch.nome) + '</strong></div>' +
+        '<div class="b-form">' +
+        '<label class="fld">🔴 Lado 1<select id="dmA">' + opt(m.a) + '</select></label>' +
+        '<label class="fld">⚪ Lado 2<select id="dmB">' + opt(m.b) + '</select></label>' +
+        (extra ? '<label class="fld">Nome da luta<input type="text" id="dmFase" maxlength="40" value="' + esc(m.fase || 'Confronto extra') + '"></label>' : '') +
+        '<div class="end-msg" id="dmMsg"></div>' +
+        '<button class="btn-main" data-act="' + (f ? 'savedefm' : 'savenewm') + '">Salvar confronto</button>' +
+        (f && m.extra ? '<button class="btn-sec btn-danger" data-act="delm">Excluir este confronto</button>' : '') +
+        '<button class="btn-sec" data-act="back">← Cancelar</button></div>';
+    }
+    function renderDefm(ch){
+      const f = getFight(ch, editKey);
+      if(!f || f.m.w){ pane = 'detail'; return renderBracket(); }
+      bv.innerHTML = matchupForm(ch, 'Definir confronto', f, !!f.m.extra);
+    }
+    function renderNewm(ch){ bv.innerHTML = matchupForm(ch, 'Novo confronto', null, true); }
+    function saveDefm(ch){
+      const msg = el('dmMsg'), f = getFight(ch, editKey);
+      if(!f || f.m.w) return;
+      const A = el('dmA').value, B = el('dmB').value;
+      if(!A || !B || A === B){ msg.textContent = 'Escolha dois atletas diferentes.'; return; }
+      const live = liveMatch(ch);
+      if(state.ctx && !state.result && state.ctx.chaveId === ch.id && ctxKey(state.ctx) === f.key){ msg.textContent = 'Esta luta está em andamento.'; return; }
+      if(f.m.extra){
+        f.m.a = A; f.m.b = B; f.m.fase = (el('dmFase').value.trim() || 'Confronto extra').slice(0, 40);
+      } else if(fmtOf(ch) === 'mata'){
+        // mata-mata: cada atleta ocupa uma só vaga; escolher quem está em outra vaga troca os dois de lugar
+        const work = JSON.parse(JSON.stringify(ch));
+        const mi = +/^0:(\d+)$/.exec(f.key)[1], r0 = work.data.rodadas[0];
+        const put = (side, name) => {
+          const cur = r0[mi][side];
+          if(cur === name) return null;
+          const o = athletesOf(work).find(x => x.name === name);
+          if(!o) return 'Atleta não encontrado.';
+          const om = r0[o.i];
+          if(om.w || (live && live.r === 0 && live.i === o.i)) return '"' + name + '" já tem luta decidida ou em andamento; não dá para mover.';
+          om[o.s] = cur; r0[mi][side] = name;
+          return null;
+        };
+        const err = put('a', A) || put('b', B);
+        if(err){ msg.textContent = err; return; }
+        const orphans = normalize(work);
+        ch.data = work.data; ch.campeao = work.campeao; ch.status = work.status;
+        queueDeletes(orphans);
+      } else {
+        f.m.a = A; f.m.b = B;
+        finalizeChave(ch);
+      }
+      saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
+    }
+    function saveNewm(ch){
+      const msg = el('dmMsg');
+      const A = el('dmA').value, B = el('dmB').value;
+      if(!A || !B || A === B){ msg.textContent = 'Escolha dois atletas diferentes.'; return; }
+      ch.data.extras = ch.data.extras || [];
+      ch.data.extras.push({ key: 'x' + uuid().slice(0, 8), fase: (el('dmFase').value.trim() || 'Confronto extra').slice(0, 40), a: A, b: B, w: null, level: 0, grp: -1, extra: true });
+      saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
     }
     // renomeia um atleta em toda a chave (confrontos, resultados, pódio e registros das lutas)
     function renameAthlete(ch, oldName){
@@ -2437,6 +2592,11 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         if(ch) return renderAtletas(ch);
         pane = 'list';
       }
+      if(pane === 'defm' || pane === 'newm'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch) return pane === 'defm' ? renderDefm(ch) : renderNewm(ch);
+        pane = 'list';
+      }
       if(pane === 'new') return renderNew();
       if(pane === 'detail'){
         const ch = chaves.find(c => c.id === curId);
@@ -2511,12 +2671,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     bv.addEventListener('click', async (e)=>{
       const b = e.target.closest('[data-act]'); if(!b) return;
       const act = b.dataset.act;
-      if(!MANAGE && ['new','create','rename','dur','savedur','atl','addatl','rm','ren','swap','del'].includes(act)) return;
+      if(!MANAGE && ['new','create','rename','dur','savedur','atl','addatl','rm','ren','swap','mov','defm','newm','savedefm','savenewm','delm','del'].includes(act)) return;
       if(act === 'tofight'){ showView('fight'); return; }
       if(act === 'home'){ lsSet(LS.mode, ''); location.href = location.pathname; return; }
       if(act === 'new'){ pane = 'new'; renderBracket(); }
       else if(act === 'back'){
-        if(pane === 'atl' || pane === 'edit' || pane === 'dur') pane = 'detail';
+        if(pane === 'atl' || pane === 'edit' || pane === 'dur' || pane === 'defm' || pane === 'newm') pane = 'detail';
         else { pane = 'list'; curId = null; }
         renderBracket();
       }
@@ -2537,6 +2697,18 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       else if(act === 'saveedit'){ const ch = chaves.find(c => c.id === curId); if(ch) saveEdit(ch); }
       else if(act === 'addatl'){ const ch = chaves.find(c => c.id === curId); if(ch) addAthlete(ch); }
       else if(act === 'ren'){ const ch = chaves.find(c => c.id === curId); if(ch){ renameAthlete(ch, b.dataset.name); renderBracket(); } }
+      else if(act === 'mov'){ const ch = chaves.find(c => c.id === curId); if(ch){ moveAthlete(ch, b.dataset.name); chaves = localChaves(); sortChaves(); pane = 'atl'; renderBracket(); } }
+      else if(act === 'defm'){ editKey = b.dataset.key; pane = 'defm'; renderBracket(); }
+      else if(act === 'newm'){ pane = 'newm'; renderBracket(); }
+      else if(act === 'savedefm'){ const ch = chaves.find(c => c.id === curId); if(ch) saveDefm(ch); }
+      else if(act === 'savenewm'){ const ch = chaves.find(c => c.id === curId); if(ch) saveNewm(ch); }
+      else if(act === 'delm'){
+        const ch = chaves.find(c => c.id === curId); if(!ch) return;
+        const f = getFight(ch, editKey);
+        if(!f || !f.m.extra || f.m.w || !confirm('Excluir este confronto?')) return;
+        ch.data.extras = ch.data.extras.filter(x => x.key !== editKey);
+        saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
+      }
       else if(act === 'swap'){
         const ch = chaves.find(c => c.id === curId); if(!ch) return;
         const f = getFight(ch, b.dataset.key);

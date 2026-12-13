@@ -396,6 +396,19 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 .d-tools .conn{color:#ccc;}
 .d-exit{position:fixed;top:14px;left:14px;z-index:6;background:#e53935;color:#fff;border:none;border-radius:12px;padding:14px 26px;font-size:20px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.5);cursor:pointer;}
 .d-exit:hover{background:#ff5148;}
+.d-ctl{position:fixed;top:14px;right:14px;z-index:6;background:#1e88e5;color:#fff;border:none;border-radius:12px;padding:14px 26px;font-size:20px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.5);cursor:pointer;opacity:.85;}
+.d-ctl:hover{opacity:1;}
+/* painel de marcar lutas no Monitor: layout largo, em duas colunas */
+body.monitor-ctl .app{max-width:1280px;padding:18px 28px;}
+body.monitor-ctl #fightView{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;align-items:start;}
+body.monitor-ctl #fightView > .ctx, body.monitor-ctl #fightView > #ctxBackBtn, body.monitor-ctl #fightView > .empty-fight{grid-column:1 / -1;}
+body.monitor-ctl .fighter-card{grid-column:1;grid-row:4;}
+body.monitor-ctl .scoring{grid-column:1;grid-row:5;}
+body.monitor-ctl .timer{grid-column:2;grid-row:4;}
+body.monitor-ctl .endbox{grid-column:2;grid-row:5;}
+body.monitor-ctl .score-value{font-size:96px;}
+body.monitor-ctl .clock{font-size:96px;}
+body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
 @media (max-aspect-ratio:1/1){
   .d-photo{max-height:22vh;}
   .d-score{font-size:clamp(70px,32vw,400px);}
@@ -529,10 +542,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   </div>
   <div class="d-tools">
     <span class="conn" id="connD"></span>
+    <button id="srcBtn">📡 Ver árbitro</button>
     <button id="fsBtn">Tela cheia</button>
     <button class="switch-mode">← Início</button>
   </div>
   <button class="switch-mode d-exit">← Sair</button>
+  <button class="d-ctl" id="ctlBtn">🥋 Marcar lutas</button>
 </div>
 
 <div class="app" id="controlView" hidden>
@@ -543,6 +558,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     </div>
     <div class="hdr-btns">
       <button class="reset-btn" id="viewBtn">Chaves</button>
+      <button class="reset-btn" id="toDisplayBtn" hidden>🖥 Ver placar</button>
       <button class="reset-btn switch-mode">← Início</button>
       <button class="reset-btn logout" data-ask="1">🔒 Sair</button>
       <button class="reset-btn" id="newFightBtn" hidden>Descartar luta</button>
@@ -556,6 +572,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     <b>Nenhuma luta carregada</b>
     <span>As lutas vêm das chaves. Abra a tela Chaves e toque em <b style="font-size:inherit">▶ Iniciar esta luta</b>.</span>
     <button class="btn-main" id="openChavesBtn">Abrir chaves</button>
+    <button class="btn-sec" id="manualFightBtn">➕ Luta avulsa (digitar os nomes)</button>
   </div>
 
   <div class="fighter-card">
@@ -689,6 +706,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     return String(Math.floor(sec/60)).padStart(2,'0') + ':' + String(sec%60).padStart(2,'0');
   }
 
+  let displayFeed = null;                     // Monitor: recebe o placar da luta que ele mesmo marca
+  let monitorCtlStarted = false;
   let scopeAll = false;                       // árbitro e gestor: chaves de todas as salas
   let gestorMode = false;
   const roomLabel = () => gestorMode ? 'todas as salas' : 'sala ' + room;
@@ -1653,15 +1672,35 @@ header .left{display:flex;flex-direction:column;gap:3px;}
 
     setInterval(renderClock, 200);
 
+    // fonte do placar: 'sala' = segue o árbitro da sala; 'own' = luta que este monitor marca sozinho
+    let src = 'sala', lastOwn = null;
+    displayFeed = d => { lastOwn = d; if(src === 'own') onState(d, true); };
+    function setSrc(s){
+      src = s; lastV = null;
+      el('srcBtn').textContent = s === 'own' ? '📡 Ver árbitro' : '🥋 Ver minha luta';
+      if(s === 'own') onState(lastOwn || {}, true);
+      else if(cloud) cloudGet(room).then(d => { if(src === 'sala') onState(d, false); });
+    }
+    el('srcBtn').addEventListener('click', ()=> setSrc(src === 'own' ? 'sala' : 'own'));
+    el('toDisplayBtn').addEventListener('click', ()=> showOnly('placar'));
+    el('ctlBtn').addEventListener('click', ()=>{
+      scopeAll = true;                                  // escolhe lutas de todas as chaves
+      document.body.classList.add('monitor-ctl');
+      if(!monitorCtlStarted){ monitorCtlStarted = true; startControl('monitor'); }
+      setSrc('own');
+      showOnly('controle');
+    });
+    setSrc('sala');
+
     if(cloud){
-      cloudGet(room).then(d => onState(d, false));
-      cloudListen(onState);
+      cloudGet(room).then(d => { if(src === 'sala') onState(d, false); });
+      cloudListen((d, l) => { if(src === 'sala') onState(d, l); });
       // rede de segurança caso o realtime caia
-      setInterval(()=> cloudGet(room).then(d => onState(d, false)), 5000);
+      setInterval(()=> cloudGet(room).then(d => { if(src === 'sala') onState(d, false); }), 5000);
     } else {
       // teste local: outra aba do mesmo navegador
       const load = () => {
-        try{ const d = JSON.parse(lsGet(LS.state) || 'null'); if(d) onState(d, false); }catch(e){}
+        try{ const d = JSON.parse(lsGet(LS.state) || 'null'); if(d && src === 'sala') onState(d, false); }catch(e){}
       };
       load();
       window.addEventListener('storage', e => { if(e.key === LS.state) load(); });
@@ -1681,8 +1720,11 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   // =====================================================
   function startControl(role){
     const MANAGE = true;                       // árbitro e gestor gerenciam chaves; só o árbitro conduz a luta
+    // o Monitor marca lutas por conta própria: estado separado do árbitro (outra chave local, sem enviar ao placar da sala)
+    const SKEY = role === 'monitor' ? LS.state + '_monitor' : LS.state;
+    if(role === 'monitor'){ el('toDisplayBtn').hidden = false; document.body.classList.add('monitor-ctl'); }
     function safeLoad(){
-      try{ const raw = lsGet(LS.state); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+      try{ const raw = lsGet(SKEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
     }
     const saved0 = safeLoad() || {};
     // só vale luta carregada de uma chave que ainda existe; o resto (luta avulsa antiga) é descartado
@@ -1744,7 +1786,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     function persist(){
       if(role === 'gestor') return;            // o gestor não mexe no placar nem no estado do aparelho
       state.savedAt = Date.now();
-      try{ lsSet(LS.state, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}
+      try{ lsSet(SKEY, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}
+      if(role === 'monitor' && displayFeed) displayFeed(publicData());
       clearTimeout(pushTimer);
       pushTimer = setTimeout(()=>{ if(role === 'arbitro') cloudSet(room, publicData()); }, 120);
     }
@@ -2092,7 +2135,10 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     }
     async function loadChavesQuiet(){
       const remote = await cloudChaves();
-      if(remote && view === 'bracket'){ mergeCloud(remote); sortChaves(); renderBracket(); }
+      if(remote && view === 'bracket'){
+        mergeCloud(remote); sortChaves();
+        if(!(document.activeElement && document.activeElement.id === 'gSearch')) renderBracket();   // não atrapalha quem está digitando a busca
+      }
     }
 
     function liveMatch(ch){
@@ -2605,8 +2651,63 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       }
       renderList();
     }
+    // ---- busca geral de atletas (todas as chaves visíveis) ----
+    let gQuery = '';
+    const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    function searchHTML(q){
+      const nq = norm(q);
+      if(!nq) return '';
+      let found = 0, h = '';
+      chaves.forEach(ch => {
+        (ch.data.atletas || []).filter(n => norm(n).includes(nq)).forEach(n => {
+          found++;
+          const fs = fightList(ch).filter(f => f.m.a === n || f.m.b === n);
+          const lines = fs.map(f => {
+            const m = f.m, opp = m.a === n ? m.b : m.a;
+            const res = m.w ? (m[m.w] === n ? '✅ venceu' : '❌ perdeu') : (m.a && m.b ? '⏳ a lutar' : '— a definir');
+            return esc(f.fase) + ': x ' + esc(opp || 'a definir') + ' · ' + res;
+          });
+          const pod = (ch.data.podio || []).indexOf(n);
+          h += '<button class="b-list-item" data-act="open" data-id="' + esc(ch.id) + '"><span>' + esc(n) +
+            '<small>' + esc(ch.nome) + ' · ' + (ch.status === 'finalizada' ? 'finalizada' : 'em andamento') + (pod >= 0 && pod < 3 ? ' · ' + ['🥇','🥈','🥉'][pod] : '') + '</small>' +
+            (lines.length ? '<small>' + lines.join('<br>') + '</small>' : '') + '</span><span>›</span></button>';
+        });
+      });
+      return '<h3>🔎 ' + found + (found === 1 ? ' resultado' : ' resultados') + '</h3>' + (h || '<div class="end-msg" style="text-align:center">Nenhum atleta com esse nome.</div>');
+    }
+    bv.addEventListener('input', e => {
+      if(e.target.id !== 'gSearch') return;
+      gQuery = e.target.value;
+      const box = el('gResults'); if(box) box.innerHTML = searchHTML(gQuery);
+    });
+    // ---- luta avulsa: nomes digitados, guardada na chave "Lutas avulsas" ----
+    function createAvulsa(){
+      if(role === 'gestor') return;
+      const a = (prompt('Atleta da ESQUERDA:') || '').trim().slice(0, 40); if(!a) return;
+      const b = (prompt('Atleta da DIREITA:') || '').trim().slice(0, 40); if(!b) return;
+      if(a.toLowerCase() === b.toLowerCase()){ alert('Os dois atletas precisam ter nomes diferentes.'); return; }
+      const tv = prompt('Tempo da luta, em minutos:', String(Math.round((state.durationSec || 180) / 6) / 10)); if(tv == null) return;
+      const sec = Math.round(parseFloat(String(tv).replace(',', '.')) * 60);
+      if(!(sec > 0)){ alert('Tempo inválido.'); return; }
+      let ch = localChaves().find(c => c.nome === 'Lutas avulsas');
+      if(!ch){
+        const now = new Date().toISOString();
+        ch = { id: uuid(), sala: room, nome: 'Lutas avulsas', status: 'finalizada', campeao: null,
+          data: { formato: 'solo', atletas: [], lutas: [], extras: [], duracao: sec }, created_at: now, updated_at: now };
+      }
+      ch.data.extras = ch.data.extras || [];
+      const key = 'x' + uuid().slice(0, 8);
+      ch.data.extras.push({ key, fase: 'Luta avulsa', a, b, w: null, level: 0, grp: -1, extra: true });
+      ch.data.duracao = sec;
+      saveChave(ch); refreshChaves();
+      startFight(ch, key);
+    }
+    el('manualFightBtn').addEventListener('click', createAvulsa);
     function renderList(){
       bv.innerHTML = '<button class="btn-main" data-act="new">+ Nova chave</button>' +
+        (role === 'gestor' ? '' : '<button class="btn-sec" data-act="avulsa">➕ Luta avulsa (digitar os nomes)</button>') +
+        '<input type="search" id="gSearch" placeholder="🔎 Buscar atleta em todas as chaves…" value="' + esc(gQuery) + '" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:16px">' +
+        '<div id="gResults">' + searchHTML(gQuery) + '</div>' +
         chaveListHTML(chaves) +
         (role === 'gestor' ? '<button class="btn-sec" data-act="home">← Início</button>' : '<button class="btn-sec" data-act="tofight">← Voltar à luta</button>');
     }
@@ -2709,6 +2810,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         ch.data.extras = ch.data.extras.filter(x => x.key !== editKey);
         saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
       }
+      else if(act === 'avulsa'){ createAvulsa(); }
       else if(act === 'swap'){
         const ch = chaves.find(c => c.id === curId); if(!ch) return;
         const f = getFight(ch, b.dataset.key);
@@ -2798,7 +2900,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
           nameL.value = state.nameL; nameR.value = state.nameR;
           renderScores(); renderCtx();
           adoptTimer(d.timer);
-          try{ lsSet(LS.state, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}
+          try{ lsSet(SKEY, JSON.stringify(Object.assign(publicData(), { photo: state.photo }))); }catch(e){}
         } else {
           persist();
         }

@@ -1420,7 +1420,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     const fm = fmtOf(ch), dur = ch.data.duracao, nxtKey = nextFightKey(ch);
     let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>' + esc(ch.nome) + '</strong></div>';
     h += '<div class="b-time">' + (ch.status === 'finalizada' ? '✅ Finalizada' : '🟡 Em andamento') + ' · ' + (ch.data.atletas || []).length +
-         ' atletas · ' + FORMATO_TXT[fm] + ' · ⏱ ' + (dur ? fmt(dur) : '—') + ' por luta' +
+         ' atletas · ' + FORMATO_TXT[fm] + ' · ⏱ ' + (dur ? fmt(dur) + ' min' : '—') + ' por luta' +
          '</div>';
     if(opts && opts.manage) h += '<div class="b-actions"><button class="btn-sec" data-act="rename">✏️ Nome</button><button class="btn-sec" data-act="dur">⏱ Tempo da luta</button><button class="btn-sec" data-act="atl">👥 Atletas</button></div>';
     h += podioHTML(ch);
@@ -1469,7 +1469,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       const n = (c.data.atletas || []).length;
       const lutas = fightList(c).filter(f => f.m.w).length;
       return '<button class="b-list-item" data-act="open" data-id="' + esc(c.id) + '"><span>' + esc(c.nome) +
-        '<small>' + n + ' atletas · ' + lutas + (lutas === 1 ? ' luta decidida' : ' lutas decididas') +
+        '<small>' + n + ' atletas · ⏱ ' + (c.data.duracao ? fmt(c.data.duracao) : '—') + ' · ' + lutas + (lutas === 1 ? ' luta decidida' : ' lutas decididas') +
         (c.campeao ? ' · 🥇 ' + esc(c.campeao) : '') + '</small></span><span>›</span></button>';
     };
     list = list.slice().sort((a,b)=> String(a.nome||'').localeCompare(String(b.nome||''), 'pt-BR', { numeric: true, sensitivity: 'base' }));

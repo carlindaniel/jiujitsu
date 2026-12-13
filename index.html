@@ -1079,10 +1079,10 @@ header .left{display:flex;flex-direction:column;gap:3px;}
   //   2: luta única · 3: todos contra todos · 4: 2 lutas + final + 3º lugar
   //   5: 3 rodadas · 6: 2 grupos de 3 + disputa de 1º, 2º e 3º lugar · 7+: mata-mata
   // =====================================================
-  function fmtFor(n){ return n === 2 ? 'dupla' : n === 3 ? 'rr3' : n === 4 ? 'quatro' : n === 5 ? 'cinco' : n === 6 ? 'seis' : 'mata'; }
+  function fmtFor(n){ return n <= 1 ? 'solo' : n === 2 ? 'dupla' : n === 3 ? 'rr3' : n === 4 ? 'quatro' : n === 5 ? 'cinco' : n === 6 ? 'seis' : 'mata'; }
   function fmtOf(ch){ return ch.data.formato || 'mata'; }
   const FORMATO_TXT = {
-    dupla: 'Luta única', rr3: 'Todos contra todos', quatro: '2 lutas + final + disputa de 3º lugar',
+    solo: 'Atleta único (campeão direto)', dupla: 'Luta única', rr3: 'Todos contra todos', quatro: '2 lutas + final + disputa de 3º lugar',
     cinco: '3 rodadas (vitórias, finalizações, confronto direto)', seis: '2 grupos de 3 + disputa de 1º, 2º e 3º lugar', mata: 'Mata-mata + disputa de 3º lugar'
   };
   function ctxKey(c){ return c.key || (c.r + ':' + c.i); }
@@ -1253,6 +1253,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         const t = ch.data.terceiro;
         if(t && t.w) out.push(t[t.w]);
       }
+    } else if(fm === 'solo'){
+      if(ch.data.atletas[0]) out.push(ch.data.atletas[0]);
     } else if(fm === 'dupla'){
       const f = ch.data.lutas[0];
       if(f.w) out.push(winOf(f), loseOf(f));
@@ -1405,10 +1407,13 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       let sc = '';
       if(m.w && m.metodo === 'pontos') sc = '<span class="b-badge">' + (side === 'a' ? m.pa : m.pb) + ' pts</span>';
       if(m.w === side && m.metodo === 'finalizacao') sc = '<span class="b-badge">finalização</span>';
-      return '<div class="' + cls + '"><span>' + (nm ? esc(nm) : '— a definir —') + (m.w === side ? ' ✓' : '') + '</span>' + sc + '</div>';
+      const pen = (opts && opts.manage && nm && !m.w) ? '<button class="btn-sec" style="padding:2px 8px;margin-left:6px;width:auto" data-act="ren" data-name="' + esc(nm) + '" title="Editar nome">✏️</button>' : '';
+      return '<div class="' + cls + '"><span>' + (nm ? esc(nm) : '— a definir —') + (m.w === side ? ' ✓' : '') + pen + '</span>' + sc + '</div>';
     };
+    const canSwap = opts && opts.manage && m.a && m.b && !m.w && !m.dyn && (fmtOf(ch) !== 'mata' || /^0:/.test(f.key));
     let h = '<div class="b-card' + (isNext ? ' next' : '') + '">' + row('a') + row('b');
     if(isNext && !opts) h += '<div class="b-badge">▶ Próxima luta</div>';
+    if(canSwap && !live) h += '<button class="btn-sec" data-act="swap" data-key="' + esc(f.key) + '">⇄ Trocar lados</button>';
     if(opts && opts.fight){
       if(live) h += '<button class="btn-main" data-act="back-fight">Em andamento · voltar à luta</button>';
       else if(m.a && m.b && !m.w) h += '<button class="' + (isNext ? 'btn-main' : 'btn-sec') + '" data-act="start" data-key="' + esc(f.key) + '">▶ Iniciar esta luta</button>';
@@ -2153,8 +2158,8 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       let h = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Atletas · ' + esc(ch.nome) + '</strong></div>';
       h += '<div class="warn-box">Formato atual: <b>' + FORMATO_TXT[fm] + '</b> (' + n + ' atletas). ' +
         (fm === 'mata'
-          ? 'Com 7 ou mais atletas a chave segue em mata-mata, mesmo em andamento. Se a quantidade cair para 6 ou menos, o formato muda e só é possível sem resultados registrados.'
-          : 'Mudar a quantidade de atletas muda o formato da chave e refaz os confrontos. Só é possível enquanto não houver resultados registrados.') + '</div>';
+          ? 'Com 7 ou mais atletas a chave segue em mata-mata, mesmo em andamento. Se a quantidade cair para 6 ou menos, o formato muda e os confrontos são refeitos (resultados de confrontos que se repetem são mantidos).'
+          : 'Mudar a quantidade de atletas muda o formato e refaz os confrontos. Resultados de confrontos que se repetem são mantidos; os demais são apagados (você confirma antes).') + '</div>';
       h += '<div class="a-add"><input type="text" id="aName" placeholder="Nome do novo atleta" maxlength="40"><button class="btn-main" data-act="addatl">+ Adicionar</button></div>';
       h += '<div class="end-msg" id="aMsg"></div>';
       if(fm === 'mata'){
@@ -2163,11 +2168,12 @@ header .left{display:flex;flex-direction:column;gap:3px;}
           const why = removeBlock(ch, a.i, a.s, live);
           const st = why === 'live' ? 'lutando agora' : why === 'fought' ? 'já lutou (apague o resultado para remover)' : 'ainda não lutou';
           h += '<div class="a-row"><span>' + esc(a.name) + '<small>' + st + '</small></span>' +
+            '<button class="btn-sec" data-act="ren" data-name="' + esc(a.name) + '">✏️ Nome</button>' +
             (why ? '' : '<button class="btn-sec btn-danger" data-act="rm" data-i="' + a.i + '" data-s="' + a.s + '">Remover</button>') + '</div>';
         });
       } else {
         ch.data.atletas.forEach((nm, k) => {
-          h += '<div class="a-row"><span>' + esc(nm) + '</span><button class="btn-sec btn-danger" data-act="rm" data-i="' + k + '" data-s="x">Remover</button></div>';
+          h += '<div class="a-row"><span>' + esc(nm) + '</span><button class="btn-sec" data-act="ren" data-name="' + esc(nm) + '">✏️ Nome</button><button class="btn-sec btn-danger" data-act="rm" data-i="' + k + '" data-s="x">Remover</button></div>';
         });
       }
       h += '<button class="btn-sec" data-act="back">← Voltar à chave</button>';
@@ -2175,20 +2181,73 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     }
     // troca o conjunto de atletas refazendo a chave (formatos fixos / mudança de formato)
     function rebuildWith(ch, list){
-      if(hasResults(ch)){
-        alert('Esta chave já tem resultados registrados.\n\nO formato muda conforme a quantidade de atletas, então só dá para mudar atletas enquanto não houver resultados. Apague os resultados antes.');
-        return false;
-      }
       if(state.ctx && !state.result && state.ctx.chaveId === ch.id){
         alert('Há uma luta desta chave em andamento. Encerre ou descarte antes de mudar os atletas.');
         return false;
       }
-      if(!confirm('O formato da chave vai mudar para "' + FORMATO_TXT[fmtFor(list.length)] + '" (' + list.length +
-                  ' atletas) e os confrontos serão refeitos na ordem da lista.\n\nContinuar?')) return false;
+      // resultados já registrados são mantidos quando o mesmo confronto existir na chave refeita
+      const old = fightList(ch).filter(f => f.m.w).map(f => ({ fase: f.fase, m: JSON.parse(JSON.stringify(f.m)), used: false }));
       const nch = buildFor(ch.nome, list, false, ch.data.duracao);
+      const pk = (a, b) => [a, b].sort().join('|');
+      for(let it = 0; it < 30; it++){
+        let any = false;
+        fightList(nch).forEach(f => {
+          if(!f.m.a || !f.m.b || f.m.w) return;
+          const o = old.find(x => !x.used && pk(x.m.a, x.m.b) === pk(f.m.a, f.m.b));
+          if(!o) return;
+          o.used = true; any = true;
+          const flip = o.m.a !== f.m.a;
+          setFightWinner(nch, f.key, f.m.a === o.m[o.m.w] ? 'a' : 'b');
+          Object.assign(getFight(nch, f.key).m, { metodo: o.m.metodo, pa: flip ? o.m.pb : o.m.pa, pb: flip ? o.m.pa : o.m.pb, tr: o.m.tr, dur: o.m.dur, lutaId: o.m.lutaId });
+        });
+        finalizeChave(nch);
+        if(!any) break;
+      }
+      const lost = old.filter(x => !x.used);
+      let q = 'O formato da chave vai mudar para "' + FORMATO_TXT[fmtFor(list.length)] + '" (' + list.length + ' atletas) e os confrontos serão refeitos na ordem da lista.';
+      if(old.length) q += '\n\nResultados mantidos: ' + (old.length - lost.length) + ' de ' + old.length + '.';
+      if(lost.length) q += '\n\n⚠ Serão APAGADOS (o confronto não existe mais na nova chave):\n' + lost.map(x => '• ' + x.fase + ': ' + x.m.a + ' x ' + x.m.b + ' → ' + x.m[x.m.w]).join('\n');
+      if(!confirm(q + '\n\nContinuar?')) return false;
       ch.data = nch.data; ch.campeao = nch.campeao; ch.status = nch.status;
-      saveChave(ch); refreshChaves();
+      saveChave(ch);
+      queueDeletes(lost.map(x => x.m.lutaId).filter(Boolean));
+      fightList(ch).forEach(f => { if(f.m.w && f.m.lutaId) dbQueueMerge('lutas', lutaRow(ch, f)); });
+      if(state.ctx && state.ctx.chaveId === ch.id){ resetFight(); persist(); }
+      refreshChaves();
       return true;
+    }
+    // renomeia um atleta em toda a chave (confrontos, resultados, pódio e registros das lutas)
+    function renameAthlete(ch, oldName){
+      if(state.ctx && !state.result && state.ctx.chaveId === ch.id && (state.nameL === oldName || state.nameR === oldName)){
+        alert('Este atleta está lutando agora. Encerre ou descarte a luta antes de renomear.'); return;
+      }
+      const v = prompt('Novo nome do atleta:', oldName);
+      if(v == null) return;
+      const nn = v.trim().slice(0, 40);
+      if(!nn){ alert('O nome não pode ficar vazio.'); return; }
+      if(nn === oldName) return;
+      if(ch.data.atletas.some(x => x !== oldName && x.toLowerCase() === nn.toLowerCase())){ alert('Já existe um atleta com esse nome nesta chave.'); return; }
+      const fix = s => s === oldName ? nn : s;
+      const walk = (val, k) => {
+        if(Array.isArray(val)) return val.map(x => walk(x, k));
+        if(val && typeof val === 'object'){ const o = {}; for(const kk in val) o[kk] = walk(val[kk], kk); return o; }
+        if(typeof val !== 'string') return val;
+        if(k === 'key'){ const mm = /^(tb\d+-\d+-)(.*)$/.exec(val); return mm ? mm[1] + mm[2].split('|').map(fix).sort().join('|') : val; }
+        if(k === 'fase' || k === 'metodo' || k === 'lutaId' || k === 'w') return val;
+        return fix(val);
+      };
+      ch.data = walk(ch.data, '');
+      ch.campeao = fix(ch.campeao);
+      finalizeChave(ch);
+      saveChave(ch);
+      fightList(ch).forEach(f => { if(f.m.w && f.m.lutaId && (f.m.a === nn || f.m.b === nn)) dbQueueMerge('lutas', lutaRow(ch, f)); });
+      if(state.ctx && state.ctx.chaveId === ch.id){
+        if(state.nameL === oldName) state.nameL = nn;
+        if(state.nameR === oldName) state.nameR = nn;
+        if(state.result && state.result.nome === oldName) state.result.nome = nn;
+        persist();
+      }
+      refreshChaves();
     }
     function addAthlete(ch){
       const name = el('aName').value.trim(), msg = el('aMsg');
@@ -2224,7 +2283,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     function removeAthlete(ch, i, side){
       const fm = fmtOf(ch), n = ch.data.atletas.length;
       const name = side === 'x' ? ch.data.atletas[i] : ch.data.rodadas[0][i][side];
-      if(n <= 2){ alert('A chave precisa de pelo menos 2 atletas. Para desfazer a chave, use "Excluir chave".'); return; }
+      if(n <= 1){ alert('A chave precisa de pelo menos 1 atleta. Para desfazer a chave, use "Excluir chave".'); return; }
       if(fm !== 'mata' || fmtFor(n - 1) !== 'mata'){
         const k = ch.data.atletas.indexOf(name);
         const list = ch.data.atletas.filter((_, idx) => idx !== k);
@@ -2399,7 +2458,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         '<textarea id="bAthletes" placeholder="Um atleta por linha&#10;João Silva&#10;Pedro Souza&#10;Marcos Lima"></textarea>' +
         durPickerHTML(state.durationSec > 0 ? state.durationSec : 300) +
         '<div class="warn-box" style="background:var(--panel-2);border-color:var(--line)"><b>Formato pela quantidade de atletas</b><br>' +
-        '2: luta única · 3: todos contra todos · 4: 2 lutas, final e disputa de 3º · 5: 3 rodadas · 6: 2 grupos de 3 + disputa de 1º, 2º e 3º lugar · 7+: mata-mata. Sempre define 1º, 2º e 3º lugar.</div>' +
+        '1: campeão direto · 2: luta única · 3: todos contra todos · 4: 2 lutas, final e disputa de 3º · 5: 3 rodadas · 6: 2 grupos de 3 + disputa de 1º, 2º e 3º lugar · 7+: mata-mata. Sempre define 1º, 2º e 3º lugar.</div>' +
         '<label class="chk"><input type="checkbox" id="bShuffle" checked> Sortear os confrontos (desmarque para seguir a ordem digitada)</label>' +
         '<div class="end-msg" id="bMsg"></div>' +
         '<button class="btn-main" data-act="create">Gerar chave</button>' +
@@ -2452,7 +2511,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
     bv.addEventListener('click', async (e)=>{
       const b = e.target.closest('[data-act]'); if(!b) return;
       const act = b.dataset.act;
-      if(!MANAGE && ['new','create','rename','dur','savedur','atl','addatl','rm','del'].includes(act)) return;
+      if(!MANAGE && ['new','create','rename','dur','savedur','atl','addatl','rm','ren','swap','del'].includes(act)) return;
       if(act === 'tofight'){ showView('fight'); return; }
       if(act === 'home'){ lsSet(LS.mode, ''); location.href = location.pathname; return; }
       if(act === 'new'){ pane = 'new'; renderBracket(); }
@@ -2477,6 +2536,15 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       else if(act === 'editres'){ editKey = b.dataset.key; pane = 'edit'; renderBracket(); }
       else if(act === 'saveedit'){ const ch = chaves.find(c => c.id === curId); if(ch) saveEdit(ch); }
       else if(act === 'addatl'){ const ch = chaves.find(c => c.id === curId); if(ch) addAthlete(ch); }
+      else if(act === 'ren'){ const ch = chaves.find(c => c.id === curId); if(ch){ renameAthlete(ch, b.dataset.name); renderBracket(); } }
+      else if(act === 'swap'){
+        const ch = chaves.find(c => c.id === curId); if(!ch) return;
+        const f = getFight(ch, b.dataset.key);
+        if(!f || f.m.w || f.m.dyn) return;
+        if(state.ctx && !state.result && state.ctx.chaveId === ch.id && ctxKey(state.ctx) === f.key){ alert('Esta luta está em andamento.'); return; }
+        const t = f.m.a; f.m.a = f.m.b; f.m.b = t;
+        saveChave(ch); chaves = localChaves(); sortChaves(); renderBracket();
+      }
       else if(act === 'rm'){ const ch = chaves.find(c => c.id === curId); if(ch) removeAthlete(ch, parseInt(b.dataset.i,10), b.dataset.s); }
       else if(act === 'delres'){
         const ch = chaves.find(c => c.id === curId);
@@ -2487,7 +2555,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
       else if(act === 'create'){
         const nome = el('bName').value.trim() || 'Chave ' + (chaves.length + 1);
         const atletas = el('bAthletes').value.split('\n').map(s => s.trim()).filter(Boolean);
-        if(atletas.length < 2){ el('bMsg').textContent = 'Coloque pelo menos 2 atletas.'; return; }
+        if(atletas.length < 1){ el('bMsg').textContent = 'Coloque pelo menos 1 atleta.'; return; }
         if(atletas.length > 64){ el('bMsg').textContent = 'Máximo de 64 atletas por chave.'; return; }
         const dur = (parseInt(el('bMin').value,10)||0)*60 + Math.min(59, parseInt(el('bSec').value,10)||0);
         if(dur <= 0){ el('bMsg').textContent = 'Defina o tempo de cada luta.'; return; }

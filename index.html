@@ -1472,6 +1472,7 @@ header .left{display:flex;flex-direction:column;gap:3px;}
         '<small>' + n + ' atletas · ' + lutas + (lutas === 1 ? ' luta decidida' : ' lutas decididas') +
         (c.campeao ? ' · 🥇 ' + esc(c.campeao) : '') + '</small></span><span>›</span></button>';
     };
+    list = list.slice().sort((a,b)=> String(a.nome||'').localeCompare(String(b.nome||''), 'pt-BR', { numeric: true, sensitivity: 'base' }));
     const abertas = list.filter(c => c.status !== 'finalizada'), fin = list.filter(c => c.status === 'finalizada');
     let h = '';
     if(abertas.length) h += '<h3>🟡 Em andamento (' + abertas.length + ')</h3>' + abertas.map(item).join('');

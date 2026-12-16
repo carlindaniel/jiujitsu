@@ -1266,6 +1266,8 @@ body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
     return changed;
   }
   function computePodio(ch){
+    const man = (ch.data.podioManual || []).filter(n => (ch.data.atletas || []).includes(n));   // pódio definido à mão tem prioridade
+    if(man.length) return man;
     const fm = fmtOf(ch), out = [];
     if(fm === 'mata'){
       const rs = ch.data.rodadas, fin = rs[rs.length-1][0];
@@ -1452,7 +1454,7 @@ body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
     h += '<div class="b-time">' + (ch.status === 'finalizada' ? '✅ Finalizada' : '🟡 Em andamento') + ' · ' + (ch.data.atletas || []).length +
          ' atletas · ' + FORMATO_TXT[fm] + ' · ⏱ ' + (dur ? fmt(dur) + ' min' : '—') + ' por luta' +
          '</div>';
-    if(opts && opts.manage) h += '<div class="b-actions"><button class="btn-sec" data-act="rename">✏️ Nome</button><button class="btn-sec" data-act="dur">⏱ Tempo da luta</button><button class="btn-sec" data-act="atl">👥 Atletas</button></div>';
+    if(opts && opts.manage) h += '<div class="b-actions"><button class="btn-sec" data-act="rename">✏️ Nome</button><button class="btn-sec" data-act="dur">⏱ Tempo da luta</button><button class="btn-sec" data-act="atl">👥 Atletas</button><button class="btn-sec" data-act="podio">🏅 Pódio</button></div>';
     h += podioHTML(ch);
     h += resultsHTML(ch, !!opts);
     if(fm === 'mata'){
@@ -2380,6 +2382,29 @@ body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
       if(!f || f.m.w){ pane = 'detail'; return renderBracket(); }
       bv.innerHTML = matchupForm(ch, 'Definir confronto', f, !!f.m.extra);
     }
+    function renderPodio(ch){
+      const man = ch.data.podioManual || [];
+      const opt = sel => '<option value="">— automático / nenhum —</option>' +
+        ch.data.atletas.slice().sort((x, y) => x.localeCompare(y, 'pt-BR', { sensitivity: 'base' }))
+          .map(n => '<option value="' + esc(n) + '"' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+      const auto = man.length ? '' : '<div class="b-time">Hoje o pódio segue os resultados das lutas.</div>';
+      bv.innerHTML = '<div class="b-head"><button class="btn-sec" data-act="back">←</button><strong>Pódio · ' + esc(ch.nome) + '</strong></div>' +
+        '<div class="b-form">' + auto +
+        ['🥇 1º lugar', '🥈 2º lugar', '🥉 3º lugar'].map((t, k) => '<label class="fld">' + t + '<select id="pd' + k + '">' + opt(man[k]) + '</select></label>').join('') +
+        '<div class="end-msg" id="pdMsg"></div>' +
+        '<button class="btn-main" data-act="savepodio">Salvar pódio</button>' +
+        (man.length ? '<button class="btn-sec btn-danger" data-act="clearpodio">Voltar ao pódio automático</button>' : '') +
+        '<button class="btn-sec" data-act="back">← Cancelar</button></div>';
+    }
+    function savePodio(ch){
+      const v = [0, 1, 2].map(k => el('pd' + k).value), msg = el('pdMsg');
+      const sel = v.filter(Boolean);
+      if(!sel.length){ msg.textContent = 'Escolha pelo menos o 1º lugar (ou use "Voltar ao pódio automático").'; return; }
+      if(!v[0] || (!v[1] && v[2])){ msg.textContent = 'Preencha em ordem: 1º, depois 2º, depois 3º.'; return; }
+      if(new Set(sel).size !== sel.length){ msg.textContent = 'O mesmo atleta não pode ocupar duas posições.'; return; }
+      ch.data.podioManual = sel;
+      finalizeChave(ch); saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
+    }
     function renderNewm(ch){ bv.innerHTML = matchupForm(ch, 'Novo confronto', null, true); }
     function saveDefm(ch){
       const msg = el('dmMsg'), f = getFight(ch, editKey);
@@ -2644,6 +2669,11 @@ body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
         if(ch) return renderAtletas(ch);
         pane = 'list';
       }
+      if(pane === 'podio'){
+        const ch = chaves.find(c => c.id === curId);
+        if(ch) return renderPodio(ch);
+        pane = 'list';
+      }
       if(pane === 'defm' || pane === 'newm'){
         const ch = chaves.find(c => c.id === curId);
         if(ch) return pane === 'defm' ? renderDefm(ch) : renderNewm(ch);
@@ -2783,7 +2813,7 @@ body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
       if(act === 'home'){ lsSet(LS.mode, ''); location.href = location.pathname; return; }
       if(act === 'new'){ pane = 'new'; renderBracket(); }
       else if(act === 'back'){
-        if(pane === 'atl' || pane === 'edit' || pane === 'dur' || pane === 'defm' || pane === 'newm') pane = 'detail';
+        if(pane === 'atl' || pane === 'edit' || pane === 'dur' || pane === 'defm' || pane === 'newm' || pane === 'podio') pane = 'detail';
         else { pane = 'list'; curId = null; }
         renderBracket();
       }
@@ -2817,6 +2847,13 @@ body.monitor-ctl .bview{max-width:900px;margin:0 auto;width:100%;}
         saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
       }
       else if(act === 'avulsa'){ createAvulsa(); }
+      else if(act === 'podio'){ pane = 'podio'; renderBracket(); }
+      else if(act === 'savepodio'){ const ch = chaves.find(c => c.id === curId); if(ch) savePodio(ch); }
+      else if(act === 'clearpodio'){
+        const ch = chaves.find(c => c.id === curId); if(!ch) return;
+        delete ch.data.podioManual;
+        finalizeChave(ch); saveChave(ch); refreshChaves(); pane = 'detail'; renderBracket();
+      }
       else if(act === 'swap'){
         const ch = chaves.find(c => c.id === curId); if(!ch) return;
         const f = getFight(ch, b.dataset.key);
